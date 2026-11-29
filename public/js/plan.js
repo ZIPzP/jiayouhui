@@ -31,8 +31,22 @@
 
   function chipValue(groupSel) { const el = document.querySelector(`#planForm [${groupSel}] .chip.active`); return el ? el.dataset.value : ''; }
   function chipValues(groupSel) { return [...document.querySelectorAll(`#planForm [${groupSel}] .chip.active`)].map((c) => c.dataset.value); }
+  // 途经城市：逗号/顿号/空格分隔，最多 2 个；能识别的城市统一成标准中文名
+  const WAYPOINT_MAX = 2;
+  function rawWaypoints() {
+    const el = document.getElementById('pl-waypoints');
+    if (!el) return [];
+    return String(el.value || '').split(/[,，、;；\s]+/).map((s) => s.trim()).filter(Boolean);
+  }
+  function waypointValues() {
+    return rawWaypoints().slice(0, WAYPOINT_MAX).map((name) => {
+      const hit = app.resolveCity ? app.resolveCity(name) : null;
+      return hit ? hit.name : name;
+    });
+  }
   function planFormValues() {
     const base = {
+      waypoints: waypointValues(),
       destinationName: document.getElementById('pl-dest').value.trim(),
       origin: document.getElementById('pl-origin').value.trim(),
       returnDest: document.getElementById('pl-return').value.trim(),
@@ -381,6 +395,7 @@
       dest: document.getElementById('pl-dest').value,
       origin: document.getElementById('pl-origin').value,
       returnDest: document.getElementById('pl-return') ? document.getElementById('pl-return').value : '',
+      waypoints: document.getElementById('pl-waypoints') ? document.getElementById('pl-waypoints').value : '',
       start: document.getElementById('pl-start').value,
       end: document.getElementById('pl-end').value,
       days: document.getElementById('pl-days').value,
@@ -407,6 +422,7 @@
     document.getElementById('pl-dest').value = d.dest || '';
     document.getElementById('pl-origin').value = d.origin || '';
     if (document.getElementById('pl-return')) document.getElementById('pl-return').value = d.returnDest || '';
+    if (document.getElementById('pl-waypoints') && d.waypoints) document.getElementById('pl-waypoints').value = d.waypoints;
     document.getElementById('pl-start').value = d.start || '';
     document.getElementById('pl-end').value = d.end || '';
     if (d.days) document.getElementById('pl-days').value = d.days;
@@ -548,6 +564,7 @@
     destinationName: { zh: '目的地', en: 'Destination' },
     origin: { zh: '出发城市', en: 'Departure city' },
     returnDest: { zh: '返回目的地', en: 'Return' },
+    waypoints: { zh: '途经城市', en: 'Stopover cities' },
     startDate: { zh: '去程日期', en: 'Departure date' },
     endDate: { zh: '返程日期', en: 'Return date' },
     days: { zh: '天数', en: 'Days' },
@@ -581,7 +598,7 @@
   function patchDecision(vals, changes) {
     const rec = lastPlanRecord();
     if (!rec || !rec.result || !rec.vals) return null;
-    const regen = changes.some((c) => c.field === "destinationName" || c.field === "origin");
+    const regen = changes.some((c) => c.field === "destinationName" || c.field === "origin" || c.field === "waypoints");
     return { enabled: !regen, changes, prevVals: rec.vals, prevResult: rec.result };
   }
   function renderChangeHint() {
@@ -627,6 +644,37 @@
         ? `<div class="ai-feedback">🐱 AI planner: your departure city and destination are both “${app.esc(destRaw2)}” — please choose a different destination.</div>`
         : `<div class="ai-feedback">🐱 AI 主理人：出发城市和目的地是同一个城市「${app.esc(destRaw2)}」，行程没有参考价值，请换个目的地。</div>`;
       return;
+    }
+    // 途经城市：最多 2 个、不能与目的地重复、必须是能识别的城市
+    const rawWp = rawWaypoints();
+    const wpErr = document.getElementById('plWaypointsErr');
+    const showWpErr = (message) => {
+      if (wpErr) { wpErr.textContent = message; wpErr.hidden = false; }
+      document.body.classList.add('plan-has-result');
+      empty.hidden = true; bodyEl.hidden = false;
+      bodyEl.innerHTML = `<div class="ai-feedback">🐱 ${uiEn ? 'AI planner: ' : 'AI 主理人：'}${app.esc(message)}</div>`;
+      const input = document.getElementById('pl-waypoints');
+      if (input) input.focus();
+    };
+    if (wpErr) { wpErr.hidden = true; wpErr.textContent = ''; }
+    if (rawWp.length > WAYPOINT_MAX) {
+      showWpErr(uiEn ? `You can add up to ${WAYPOINT_MAX} stopover cities.` : `途经城市最多 ${WAYPOINT_MAX} 个，请删减后再生成。`);
+      return;
+    }
+    for (const name of rawWp) {
+      const hit = app.resolveCity ? app.resolveCity(name) : null;
+      if (!hit) {
+        showWpErr(uiEn ? `Stopover city “${name}” was not recognised.` : `途经城市「${name}」没有找到，请检查城市名。`);
+        return;
+      }
+      if (destRaw2 && app.normCity(hit.name) === app.normCity(destRaw2)) {
+        showWpErr(uiEn ? `“${hit.name}” is already the destination — remove it from stopover cities.` : `「${hit.name}」已经是目的地，请从途经城市里删掉。`);
+        return;
+      }
+      if (originRaw2 && app.normCity(hit.name) === app.normCity(originRaw2)) {
+        showWpErr(uiEn ? `“${hit.name}” is your departure city — remove it from stopover cities.` : `「${hit.name}」是出发城市，请从途经城市里删掉。`);
+        return;
+      }
     }
     revisionToken += 1;
     setRevisionBusy(false);
@@ -783,6 +831,7 @@
         day: d.day,
         dateLabel: d.dateLabel,
         title: d.title,
+        city: d.city,
         schedule: d.schedule,
         meals: d.meals,
         transport: d.transport,
@@ -802,6 +851,7 @@
         destinationId: v.destinationId,
         destinationName: document.getElementById('pl-dest').value.trim(),
         origin: v.origin, returnDest: v.returnDest,
+        waypoints: v.waypoints,
         startDate: v.startDate, endDate: v.endDate, days: v.days,
         transport: v.transport, travelTime: v.travelTime,
         elderly: v.elderly, adults: v.adults, children: v.children,
@@ -876,13 +926,17 @@
         <button class="btn btn-primary" type="button" data-dpw-print>🖨️ 打印 / 存为 PDF</button>`;
     }
     const mapHost = document.getElementById('dpwMapHost');
-    if (mapHost) {
+    // 不重建地图容器：AMap 实例仍挂在原 canvas 上，整体替换 DOM 会让 destroy 报错、
+    // 表现为“改完行程地图不刷新/变空白”。只在容器缺失时初始化一次地图外壳。
+    if (mapHost && !mapHost.querySelector('#planMapShell')) {
       mapHost.innerHTML = `<div class="plan-map-shell dpw-map-shell" id="planMapShell">
-        <div class="dpw-map-head"><b>🗺️ 行程地图</b><span id="planMapStatus" class="plan-map-status"></span></div>
+        <div class="dpw-map-head"><b>🗺️ 行程地图</b><span id="planMapStatus" class="plan-map-status"></span><button class="btn btn-ghost dpw-map-refresh" type="button" data-dpw-map-refresh>刷新地图</button></div>
         <div id="planMap" class="dpw-map-canvas"></div>
         <div id="planMapStops" hidden></div>
       </div>`;
     }
+    const refreshBtn = mapHost && mapHost.querySelector('[data-dpw-map-refresh]');
+    if (refreshBtn) refreshBtn.title = '行程有改动但地图没更新时，点这里重新生成地图';
     renderDesktopItinerary();
     renderDesktopInfo(dpwInfoTab);
     shell.hidden = false;
@@ -919,7 +973,7 @@
           <button class="dpw-stop-del" type="button" data-dpw-del data-day-index="${di}" data-schedule-index="${si}" title="移除">×</button>
         </div>`).join('');
       return `<div class="dpw-day" style="--c:${color}">
-        <div class="dpw-day-head"><span class="dpw-dot"></span>D${d.day} · ${app.esc(d.title || '')}</div>
+        <div class="dpw-day-head"><span class="dpw-dot"></span>D${d.day}${d.city ? ` · ${app.esc(d.city)}` : ''} · ${app.esc(d.title || '')}</div>
         <div class="dpw-day-body" data-day-index="${di}">${stops || '<p class="dpw-empty">暂无安排</p>'}</div>
       </div>`;
     }).join('');
@@ -1080,6 +1134,15 @@
     if (layout) layout.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function refreshDesktopMap() {
+    if (!window.planMap || !desktopData) return;
+    const st = document.getElementById('planMapStatus');
+    if (st) st.textContent = '正在按最新行程重新生成地图…';
+    try {
+      Promise.resolve(window.planMap.build(desktopData, desktopVals)).catch(() => {});
+    } catch (e) { /* 地图模块未就绪时忽略，用户可再点一次 */ }
+  }
+
   function bindDesktopWorkspace() {
     if (desktopBound) return;
     const ws = document.getElementById('desktopPlanWorkspace');
@@ -1090,6 +1153,7 @@
       if (e.target.closest('[data-dpw-word]')) { app.saveAsWord('dpwItinerary', '家游汇-行程规划'); return; }
       if (e.target.closest('[data-dpw-image]')) { savePlanImage('家游汇-行程规划.png'); return; }
       if (e.target.closest('[data-dpw-print]')) { window.print(); return; }
+      if (e.target.closest('[data-dpw-map-refresh]')) { refreshDesktopMap(); return; }
       const del = e.target.closest('[data-dpw-del]');
       if (del) {
         const di = Number(del.dataset.dayIndex);
@@ -1140,6 +1204,7 @@
         <div class="day-head">
           <div class="day-num">D${d.day}</div>
           <span class="day-title">${app.esc(d.title)}</span>
+          ${d.city ? `<span class="day-city">${app.esc(d.city)}</span>` : ''}
           ${d.dateLabel ? `<span class="day-date">${app.esc(d.dateLabel)}</span>` : ''}
         </div>
         ${(d.schedule || []).map((s) => `
@@ -1202,6 +1267,11 @@
     const daysN = (data.days || []).length;
     const enUI = !!(window.i18n && window.i18n.lang === 'en');
     const metaBits = [
+      (() => {
+        const chain = [];
+        (data.days || []).forEach((d) => { if (d.city && chain[chain.length - 1] !== d.city) chain.push(d.city); });
+        return chain.length > 1 ? chain.join(' → ') : '';
+      })(),
       daysN ? (enUI ? daysN + ' days' : daysN + ' 天') : '',
       travelers ? (enUI ? travelers + ' travelers' : travelers + ' 人同行') : '',
       data.budget && data.budget.totalPerPerson ? (enUI ? 'about ' + data.budget.totalPerPerson + ' pp' : '人均 ' + data.budget.totalPerPerson) : ''
@@ -1308,11 +1378,18 @@
       renderPlanPrintSheet(data, vals, parts);
       return;
     }
+    // 移动端：修改行程后整块结果会重渲染，先记住地图是否正打开，重渲染后自动恢复
+    const mapWasOpen = !!document.querySelector('#planMapShell:not([hidden])');
     const mapHost = document.getElementById('dpwMapHost');
     if (mapHost) mapHost.innerHTML = '';
     document.body.classList.remove('plan-workspace-mode');
     el.innerHTML = planDetailBody(data, vals, parts) + planActionsHtml();
     renderPlanPrintSheet(data, vals, parts);
+    if (mapWasOpen && window.planMap) {
+      setTimeout(() => {
+        if (renderedPlan) window.planMap.build(renderedPlan.data, renderedPlan.vals);
+      }, 120);
+    }
   }
 
   function addChatMsg(role, text) {
@@ -1458,7 +1535,8 @@
       typing.textContent = uiEnNow() ? 'Generate a full itinerary before changing it.' : '请先生成完整行程，再修改其中的某一天。';
       return;
     }
-    if (!/(?:第|Day\s*)[0-9一二三四五六七八九十两]+\s*天?/i.test(msg)) {
+    // 允许「第 2 天」「第2天」「Day 2」等写法（中间带空格也要能识别）
+    if (!/(?:第\s*[0-9一二三四五六七八九十两]+\s*天|Day\s*[0-9]+)/i.test(msg)) {
       typing.classList.remove('chat-typing');
       typing.textContent = uiEnNow() ? 'Please specify the day and time, for example “Day 2 afternoon”.' : '请说明要修改第几天和时段，例如“第 2 天下午”。';
       return;

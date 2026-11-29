@@ -275,10 +275,12 @@ async function fetchPlanTrainData(params, overrides) {
   const transport = String(params.transport || '');
   if (!['高铁', '火车', '未定', ''].includes(transport)) return null;
   if (!params.origin || !params.destination || !params.destination.name) return null;
+  const stopover = Array.isArray(params.waypoints) && params.waypoints.length ? params.waypoints[params.waypoints.length - 1] : '';
+  const returnFrom = stopover || params.destination.name;
   const returnDest = params.returnDest || params.origin;
   const [outbound, inbound] = await Promise.all([
     train.queryTrainsWithPrices(params.origin, params.destination.name, String(params.startDate || '').slice(0, 10), MAX_TRAINS),
-    train.queryTrainsWithPrices(params.destination.name, returnDest, String(params.endDate || '').slice(0, 10), MAX_TRAINS)
+    train.queryTrainsWithPrices(returnFrom, returnDest, String(params.endDate || '').slice(0, 10), MAX_TRAINS)
   ]);
   const en = overrides.lang === 'en';
   const timeEn = (value) => ({ '上午': 'morning', '中午': 'midday', '下午': 'afternoon' }[value] || value);
@@ -311,7 +313,7 @@ async function fetchPlanTrainData(params, overrides) {
     display: {
       outboundLabel: (en ? 'Outbound (' : '去程（') + (en ? planner.cityEn(params.origin) : params.origin) + ' → ' + (en ? planner.cityEn(params.destination.name) : params.destination.name) + (en ? ')' : '）'),
       outboundNote: note(outbound) + timeNote(outboundPick),
-      inboundLabel: (en ? 'Return' : '返程') + (en ? ' (' : '（') + (en ? planner.cityEn(params.destination.name) : params.destination.name) + ' → ' + (en ? planner.cityEn(returnDest) : returnDest) + (en ? ')' : '）'),
+      inboundLabel: (en ? 'Return' : '返程') + (en ? ' (' : '（') + (en ? planner.cityEn(returnFrom) : returnFrom) + ' → ' + (en ? planner.cityEn(returnDest) : returnDest) + (en ? ')' : '）'),
       inboundNote: note(inbound) + timeNote(inboundPick),
       outboundFellBack: outboundPick.fellBack,
       inboundFellBack: inboundPick.fellBack,
@@ -849,6 +851,28 @@ async function handleApi(req, res, pathname) {
         return sendJson(res, 400, { error: L.returnSame });
       }
     }
+    // 途经游玩城市（可选，最多 2 个）：目的地玩完后再去这些城市，最后返程
+    const samePlace = (a, b) => String(a || '').replace(/[省市]$/, '') === String(b || '').replace(/[省市]$/, '');
+    const waypoints = [];
+    const rawWaypoints = Array.isArray(body.waypoints) ? body.waypoints : [];
+    if (rawWaypoints.filter((x) => String(x || '').trim()).length > 2) {
+      return sendJson(res, 400, { error: body.lang === 'en' ? 'You can add up to 2 stopover cities.' : '途经城市最多 2 个。' });
+    }
+    for (const raw of rawWaypoints) {
+      const name = String(raw || '').trim().slice(0, 20);
+      if (!name) continue;
+      const city = findCity(name);
+      if (!city) {
+        return sendJson(res, 400, { error: body.lang === 'en' ? `Stopover city “${name}” was not recognised.` : `途经城市「${name}」没有找到，请检查城市名。` });
+      }
+      if (samePlace(city.name, destRealName)) {
+        return sendJson(res, 400, { error: body.lang === 'en' ? `“${city.name}” is already the destination.` : `「${city.name}」已经是目的地，请从途经城市里删掉。` });
+      }
+      if (samePlace(city.name, origin)) {
+        return sendJson(res, 400, { error: body.lang === 'en' ? `“${city.name}” is your departure city — choose another stopover.` : `「${city.name}」是出发城市，请换一个途经城市。` });
+      }
+      if (!waypoints.includes(city.name)) waypoints.push(city.name);
+    }
     // 必填项：去程/返程日期（减少 AI 猜测、节省 token）
     const startDate = String(body.startDate || '').trim();
     const endDate = String(body.endDate || '').trim();
@@ -873,6 +897,7 @@ async function handleApi(req, res, pathname) {
       accommodation: String(body.accommodation || '').trim().slice(0, 40),
       interests: Array.isArray(body.interests) ? body.interests.slice(0, 12) : [],
       notes: String(body.notes || '').trim().slice(0, 500),
+      waypoints,
     };
     const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', lang: body.lang === 'en' ? 'en' : 'zh' };
     // 防成本炸弹：局部修改补丁携带的原文不允许无限大（否则单次请求可推出几十万 token）

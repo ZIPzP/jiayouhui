@@ -401,6 +401,9 @@ html.elderly .nav-links, html.elderly .quick-planner, html.elderly .packing-layo
 .day-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .day-num { background: var(--primary); color: #fff; font-weight: 800; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: .95rem; }
 .day-title { font-weight: 800; font-size: 1.05rem; color: var(--primary-dark); }
+.day-city { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #eef6ff; border: 1px solid #cfe4ff; color: #1d4ed8; font-size: .74rem; font-weight: 700; vertical-align: middle; }
+.dpw-day-city { color: #1d4ed8; font-weight: 700; }
+.dpw-map-refresh { margin-left: 6px; padding: 2px 10px; font-size: calc(11px * var(--elder-text-scale, 1)); white-space: nowrap; }
 .day-date { font-size: .8rem; color: var(--ink-soft); }
 .schedule-item { display: grid; grid-template-columns: minmax(4.2em, max-content) 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
 .schedule-item:last-child { border-bottom: none; }

@@ -424,39 +424,44 @@
     const dest = destination || destinationFor(vals, data);
     if (!dest || !clean(dest.name)) return days;
     const city = clean(dest.name);
-    const addAnchor = (day, stop, prepend = false) => {
-      const key = clean(stop.keyword || stop.name).toLowerCase();
-      if (!key || day.stops.some((item) => clean(item.keyword || item.name).toLowerCase() === key)) return;
-      if (prepend) day.stops.unshift(stop);
-      else day.stops.push(stop);
+    // 多城市行程：每天用 day.city 指定检索城市；没有该字段时退回主目的地
+    const knownCities = [city].concat((Array.isArray(vals && vals.waypoints) ? vals.waypoints : []).map((name) => clean(name)).filter(Boolean));
+    const pickCity = (value) => {
+      const name = clean(value);
+      if (!name) return city;
+      const hit = knownCities.find((item) => item === name || item.includes(name) || name.includes(item));
+      return hit || name;
     };
-    const cityAnchor = (name, offsetLng = 0, offsetLat = 0) => ({
-      keyword: name,
-      name,
-      time: '',
-      type: '自由活动',
-      free: true,
-      lng: Number(dest.lon) + offsetLng,
-      lat: Number(dest.lat) + offsetLat
-    });
     const isFlight = /飞机|航班|flight|air/i.test(String((vals || {}).transport || ''));
-    const returnHub = city + (isFlight ? '机场' : '站');
     days.forEach((day) => {
+      const dayCity = pickCity(day.city);
+      day.city = dayCity;
+      const isMain = dayCity === city;
+      // 主目的地用经纬度做近似兜底；途经城市没有坐标，只能走地名检索
+      const cityAnchor = (name, offsetLng = 0, offsetLat = 0) => (isMain
+        ? { keyword: name, name, time: '', type: '自由活动', free: true, lng: Number(dest.lon) + offsetLng, lat: Number(dest.lat) + offsetLat }
+        : { keyword: name, name, time: '', type: '自由活动', free: false });
+      const addAnchor = (stop, prepend = false) => {
+        const key = clean(stop.keyword || stop.name).toLowerCase();
+        if (!key || day.stops.some((item) => clean(item.keyword || item.name).toLowerCase() === key)) return;
+        if (prepend) day.stops.unshift(stop);
+        else day.stops.push(stop);
+      };
+      const returnHub = dayCity + (isFlight ? '机场' : '站');
       const isReturn = !!day.isReturn || /返程|返家|travel home|heading home/i.test(day.title || '');
       const drawableCount = () => day.stops.filter((stop) => stop.type !== '餐饮' || stop.foodSpecific).length;
       if (isReturn) {
         if (!day.stops.some((stop) => stop.type === '交通')) {
-          addAnchor(day, { keyword: returnHub, name: returnHub, time: '返程', type: '交通' });
+          addAnchor({ keyword: returnHub, name: returnHub, time: '返程', type: '交通' });
         }
-        if (drawableCount() < 2) addAnchor(day, cityAnchor(`${city}市区`), true);
-        return;
-      }
-      if (drawableCount() === 0) {
-        addAnchor(day, cityAnchor(`${city}市区`));
-        addAnchor(day, cityAnchor(`${city}周边`, 0.012, 0.008));
+        if (drawableCount() < 2) addAnchor(cityAnchor(`${dayCity}市区`), true);
+      } else if (drawableCount() === 0) {
+        addAnchor(cityAnchor(`${dayCity}市区`));
+        addAnchor(cityAnchor(`${dayCity}周边`, 0.012, 0.008));
       } else if (drawableCount() < 2) {
-        addAnchor(day, cityAnchor(`${city}市区`));
+        addAnchor(cityAnchor(`${dayCity}市区`));
       }
+      day.stops.forEach((stop) => { stop.city = dayCity; });
     });
     return days;
   }
@@ -469,12 +474,13 @@
     const token = ++buildToken;
     currentStops = [];
     shell.hidden = false;
+    // 先销毁旧实例再清空 DOM：反过来会让 AMap 在清理图层时找不到节点而抛错
+    if (map) { try { map.destroy(); } catch (e) { /* ignore */ } map = null; }
     canvas.innerHTML = '';
     clearMapOverlay();
     showLoadingOverlay(canvas);
     stopList.innerHTML = '';
     status(t('正在解析行程地点并生成地图…', 'Resolving itinerary places and generating the map…'));
-    if (map) { try { map.destroy(); } catch (e) { /* ignore */ } map = null; }
     try {
       const config = await loadConfig();
       if (!config.enabled) throw new Error('NO_KEY');
@@ -506,7 +512,9 @@
         return zh || item.keyword;
       };
       const located = await mapLimit(items, 2, async (item) => {
-        if (item.free && dest && Number.isFinite(Number(dest.lon)) && Number.isFinite(Number(dest.lat))) {
+        const itemCity = clean(item.city) || city;
+        const mainCity = itemCity === city;
+        if (item.free && mainCity && dest && Number.isFinite(Number(dest.lon)) && Number.isFinite(Number(dest.lat))) {
           return {
             ...item,
             poi: {
@@ -517,7 +525,7 @@
             }
           };
         }
-        return { ...item, poi: await searchPlaceCached(AMap, city, searchKeyword(item), item.type) };
+        return { ...item, poi: await searchPlaceCached(AMap, itemCity, searchKeyword(item), item.type) };
       });
       if (token !== buildToken) return;
       const valid = located.filter((item) => item.poi);
@@ -525,7 +533,9 @@
       const approxBase = dest && Number.isFinite(Number(dest.lon)) && Number.isFinite(Number(dest.lat))
         ? { lng: Number(dest.lon), lat: Number(dest.lat) }
         : null;
-      const approxItems = approxBase ? unlocated.filter((item) => item.type !== '餐饮' || item.foodSpecific) : [];
+      const approxItems = approxBase
+        ? unlocated.filter((item) => (clean(item.city) || city) === city && (item.type !== '餐饮' || item.foodSpecific))
+        : [];
       const approximate = approxItems.map((item) => ({
         ...item,
         approx: true,
@@ -537,7 +547,7 @@
       const markerObjects = [];
       const groupsByDay = new Map();
       days.forEach((day, dayIndex) => {
-        groupsByDay.set(day.day, { day: day.day, title: day.title || '', color: DAY_COLORS[dayIndex % DAY_COLORS.length], path: [], markers: [], items: [] });
+        groupsByDay.set(day.day, { day: day.day, title: day.title || '', city: day.city || '', color: DAY_COLORS[dayIndex % DAY_COLORS.length], path: [], cityPath: [], transferSegments: [], markers: [], items: [] });
       });
       mapped.forEach((item, index) => {
         const position = [item.poi.lng, item.poi.lat];
@@ -569,6 +579,7 @@
         markerItems[index] = { ...item, ...item.poi, lng: item.poi.lng, lat: item.poi.lat, position, popup, approx: item.approx };
         const group = groupsByDay.get(item.day);
         group.path.push(position);
+        group.cityPath.push(clean(item.city) || clean(group.city));
         group.markers.push(marker);
         group.items.push({ ...item, index, name: (window.i18n && window.i18n.lang === 'en') ? (item.keyword || item.poi.name) : item.poi.name, approx: item.approx });
       });
@@ -585,7 +596,14 @@
       if (markerObjects.length) map.setFitView(markerObjects, false, [40, 40, 40, 40], 15);
       const routeTasks = [];
       groups.forEach((group) => {
-        for (let i = 0; i < group.path.length - 1; i++) routeTasks.push({ group, from: group.path[i], to: group.path[i + 1], mode: routeModeFor(group, vals) });
+        for (let i = 0; i < group.path.length - 1; i++) {
+          // 跨城移动用虚线直连（不当作市内驾驶路线，避免里程/耗时被算成几十小时）
+          if (group.cityPath[i] && group.cityPath[i + 1] && group.cityPath[i] !== group.cityPath[i + 1]) {
+            group.transferSegments.push([group.path[i], group.path[i + 1]]);
+            continue;
+          }
+          routeTasks.push({ group, from: group.path[i], to: group.path[i + 1], mode: routeModeFor(group, vals) });
+        }
       });
       if (routeTasks.length) status(t('正在计算每日路线…', 'Calculating daily routes…'));
       const routeResults = await mapLimit(routeTasks, 3, async (task) => ({ task, route: await routeSegment(AMap, task.from, task.to, task.mode) }));
@@ -606,6 +624,9 @@
           map.add(new AMap.Polyline({ path: group.routePath, strokeColor: '#ffffff', strokeWeight: 7, strokeOpacity: 0.95, strokeStyle: lineStyle, lineJoin: 'round' }));
           map.add(new AMap.Polyline({ path: group.routePath, strokeColor: group.color, strokeWeight: 4, strokeOpacity: 0.95, strokeStyle: lineStyle, lineJoin: 'round' }));
         }
+        (group.transferSegments || []).forEach((segment) => {
+          map.add(new AMap.Polyline({ path: segment, strokeColor: '#94a3b8', strokeWeight: 3, strokeOpacity: 0.9, strokeStyle: 'dashed', lineJoin: 'round' }));
+        });
       });
       renderStopList(stopList, groups, markerItems);
       const drawableDays = groups.filter((group) => group.path.length > 1);
@@ -617,7 +638,9 @@
       const hiddenText = hiddenFood ? (t(' · ' + hiddenFood + ' 条餐饮推荐未定位', ' · ' + hiddenFood + ' food recommendations not located')) : '';
       const noRouteText = noRouteDays ? t('；其余 ' + noRouteDays + ' 天无可连线地点', '; ' + noRouteDays + ' days have no connectable stops') : '';
       clearMapOverlay();
-      status(t('已标记 ' + mapped.length + '/' + items.length + ' 个地点' + unlocatedText + approxText + hiddenText + '；已绘制 ' + routedDays + '/' + drawableDays.length + ' 条每日路线' + noRouteText + '。', 'Marked ' + mapped.length + '/' + items.length + ' places' + unlocatedText + approxText + hiddenText + '; drew ' + routedDays + '/' + drawableDays.length + ' daily routes' + noRouteText + '.'));
+      const stamp = new Date();
+      const stampText = ('0' + stamp.getHours()).slice(-2) + ':' + ('0' + stamp.getMinutes()).slice(-2);
+      status(t('已标记 ' + mapped.length + '/' + items.length + ' 个地点' + unlocatedText + approxText + hiddenText + '；已绘制 ' + routedDays + '/' + drawableDays.length + ' 条每日路线' + noRouteText + '。', 'Marked ' + mapped.length + '/' + items.length + ' places' + unlocatedText + approxText + hiddenText + '; drew ' + routedDays + '/' + drawableDays.length + ' daily routes' + noRouteText + '.') + ' · ' + stampText + (t(' 已同步', ' synced')));
     } catch (error) {
       clearMapOverlay();
       if (error && error.message === 'NO_KEY') {
