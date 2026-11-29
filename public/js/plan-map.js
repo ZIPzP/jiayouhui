@@ -597,7 +597,7 @@
       });
       renderStopList(stopList, groups, markerItems);
       currentStops = markerItems;
-      if (markerObjects.length) map.setFitView(markerObjects, false, [40, 40, 40, 40], 15);
+      if (markerObjects.length) map.setFitView(markerObjects, false, [70, 50, 90, 50], 15);
       const routeTasks = [];
       groups.forEach((group) => {
         for (let i = 0; i < group.path.length - 1; i++) {
@@ -632,6 +632,14 @@
           map.add(new AMap.Polyline({ path: segment, strokeColor: '#94a3b8', strokeWeight: 3, strokeOpacity: 0.9, strokeStyle: 'dashed', lineJoin: 'round' }));
         });
       });
+      // 跨天换城（如第 3 天三亚 → 第 4 天海口）用一条浅灰虚线连起来，让整条路线一眼可见
+      for (let i = 0; i < groups.length - 1; i++) {
+        const from = groups[i].path[groups[i].path.length - 1];
+        const to = groups[i + 1].path[0];
+        if (!from || !to) continue;
+        if (!groups[i].city || !groups[i + 1].city || groups[i].city === groups[i + 1].city) continue;
+        map.add(new AMap.Polyline({ path: [from, to], strokeColor: '#94a3b8', strokeWeight: 2, strokeOpacity: 0.85, strokeStyle: 'dashed', lineJoin: 'round' }));
+      }
       renderStopList(stopList, groups, markerItems);
       const drawableDays = groups.filter((group) => group.path.length > 1);
       const routedDays = drawableDays.filter((group) => group.summary.routed).length;
