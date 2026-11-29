@@ -549,6 +549,11 @@
         ? [Number(dest.lon), Number(dest.lat)]
         : [116.397, 39.908];
       map = new AMap.Map(canvas, { zoom: 11, center: initialCenter, viewMode: '2D', resizeEnable: true, lang: (window.i18n && window.i18n.lang === 'en') ? 'en' : 'zh_cn' });
+      // 显式打开滚轮/双击缩放，并放宽缩放级别，方便放大看街道与周边 POI
+      if (map && typeof map.setStatus === 'function') {
+        map.setStatus({ scrollWheel: true, doubleClickZoom: true, dragEnable: true, zoomEnable: true, keyboardEnable: false });
+      }
+      if (map && typeof map.setZooms === 'function') map.setZooms([4, 20]);
       infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -28) });
       // 地图渲染完成（首屏瓦片可见）后再撤掉骨架
       if (map && typeof map.on === 'function') map.on('complete', clearMapOverlay);
@@ -780,7 +785,11 @@
     }
   }
 
-  const api = { build, focusHotel, focusStop, itineraryDays, prepareMapDays };
+  function zoomIn() { if (map && typeof map.zoomIn === 'function') map.zoomIn(); }
+  function zoomOut() { if (map && typeof map.zoomOut === 'function') map.zoomOut(); }
+  function getZoom() { return map && typeof map.getZoom === 'function' ? map.getZoom() : null; }
+
+  const api = { build, focusHotel, focusStop, itineraryDays, prepareMapDays, zoomIn, zoomOut, getZoom };
   if (typeof window !== 'undefined') window.planMap = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

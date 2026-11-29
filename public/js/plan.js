@@ -943,7 +943,7 @@
     // 表现为“改完行程地图不刷新/变空白”。只在容器缺失时初始化一次地图外壳。
     if (mapHost && !mapHost.querySelector('#planMapShell')) {
       mapHost.innerHTML = `<div class="plan-map-shell dpw-map-shell" id="planMapShell">
-        <div class="dpw-map-head"><b>🗺️ 行程地图</b><span id="planMapStatus" class="plan-map-status"></span><button class="btn btn-ghost dpw-map-refresh" type="button" data-dpw-map-refresh>刷新地图</button></div>
+        <div class="dpw-map-head"><b>🗺️ 行程地图</b><span id="planMapStatus" class="plan-map-status"></span><button class="btn btn-ghost dpw-map-refresh" type="button" data-dpw-map-refresh>刷新地图</button><button class="btn btn-ghost dpw-map-zoom" type="button" data-dpw-zoom-out title="缩小">−</button><button class="btn btn-ghost dpw-map-zoom" type="button" data-dpw-zoom-in title="放大">＋</button></div>
         <div id="planMap" class="dpw-map-canvas"></div>
         <div id="planMapStops" hidden></div>
       </div>`;
@@ -1167,6 +1167,8 @@
       if (e.target.closest('[data-dpw-image]')) { savePlanImage('家游汇-行程规划.png'); return; }
       if (e.target.closest('[data-dpw-print]')) { window.print(); return; }
       if (e.target.closest('[data-dpw-map-refresh]')) { refreshDesktopMap(); return; }
+      if (e.target.closest('[data-dpw-zoom-in]')) { if (window.planMap && window.planMap.zoomIn) window.planMap.zoomIn(); return; }
+      if (e.target.closest('[data-dpw-zoom-out]')) { if (window.planMap && window.planMap.zoomOut) window.planMap.zoomOut(); return; }
       const del = e.target.closest('[data-dpw-del]');
       if (del) {
         const di = Number(del.dataset.dayIndex);

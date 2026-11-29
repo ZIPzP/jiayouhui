@@ -306,7 +306,7 @@ test('恢复摘要对预算字段转义且 plan.js 缓存版本已更新', async
   const planJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'plan.js'), 'utf8');
   const planHtml = fs.readFileSync(path.join(ROOT, 'public', 'plan.html'), 'utf8');
   assert.match(planJs, /app\.esc\(budget \|\| '—'\)/);
-  assert.match(planHtml, /plan\.js\?v=20261129security1/);
+  assert.match(planHtml, /plan\.js\?v=20261130multi7/);
 });
 
 test('定价页展示与单次成本一致的额度和套餐', async () => {
