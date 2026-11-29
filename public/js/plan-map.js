@@ -549,7 +549,7 @@
       const initialCenter = dest && Number.isFinite(Number(dest.lon)) && Number.isFinite(Number(dest.lat))
         ? [Number(dest.lon), Number(dest.lat)]
         : [116.397, 39.908];
-      map = new AMap.Map(canvas, { zoom: 11, center: initialCenter, viewMode: '2D', resizeEnable: true, lang: (window.i18n && window.i18n.lang === 'en') ? 'en' : 'zh_cn' });
+      map = new AMap.Map(canvas, { zoom: 11, center: initialCenter, viewMode: '2D', resizeEnable: true, scrollWheel: true, doubleClickZoom: true, lang: (window.i18n && window.i18n.lang === 'en') ? 'en' : 'zh_cn' });
       focusAnchor = (dest && Number.isFinite(Number(dest.lon)) && Number.isFinite(Number(dest.lat)))
         ? [Number(dest.lon), Number(dest.lat)]
         : initialCenter;
