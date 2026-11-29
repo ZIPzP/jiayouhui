@@ -600,14 +600,29 @@
         if (point) centers[name] = point;
       }));
       if (token !== buildToken) return;
-      const approxCandidates = unlocated.filter((item) => centers[clean(item.city) || city] && (item.type !== '餐饮' || item.foodSpecific));
+      const seenApprox = new Set();
+      const approxCandidates = unlocated.filter((item) => {
+        if (!centers[clean(item.city) || city]) return false;
+        if (item.type === '餐饮' && !item.foodSpecific) return false;
+        const key = (clean(item.city) || city) + '|' + clean(item.keyword).toLowerCase();
+        if (seenApprox.has(key)) return false;
+        seenApprox.add(key);
+        return true;
+      });
       const approximate = approxCandidates.map((item, i) => {
         const base = centers[clean(item.city) || city];
-        const jitter = (i % 7) * 0.0025;
+        const angle = i * 2.399963;
+        const radius = 0.02 + (i % 3) * 0.009;
         return {
           ...item,
           approx: true,
-          poi: { name: item.keyword, address: '', lng: base.lng + jitter, lat: base.lat + jitter * 0.6, typecode: '' }
+          poi: {
+            name: item.keyword,
+            address: '',
+            lng: base.lng + Math.cos(angle) * radius,
+            lat: base.lat + Math.sin(angle) * radius * 0.75,
+            typecode: ''
+          }
         };
       });
       const approxItems = approxCandidates;
@@ -663,7 +678,7 @@
       });
       renderStopList(stopList, groups, markerItems);
       currentStops = markerItems;
-      if (markerObjects.length) map.setFitView(markerObjects, false, [70, 50, 90, 50], 15);
+      if (markerObjects.length) map.setFitView(markerObjects, false, [120, 70, 110, 70], 15);
       const routeTasks = [];
       groups.forEach((group) => {
         for (let i = 0; i < group.path.length - 1; i++) {
