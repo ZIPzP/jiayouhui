@@ -225,8 +225,8 @@
         return;
       }
       if (e.target.closest('[data-print-plan]')) { window.print(); return; }
-      if (e.target.closest('[data-save-img]')) { app.saveAsImage('planBody', '家游汇-行程规划.png'); return; }
-      if (e.target.closest('[data-save-parts]')) { app.saveAsImageParts('planBody', '家游汇-行程规划.png', 3); return; }
+      if (e.target.closest('[data-save-img]')) { savePlanImage('家游汇-行程规划.png'); return; }
+      if (e.target.closest('[data-save-parts]')) { savePlanImageParts('家游汇-行程规划.png'); return; }
       if (e.target.closest('[data-save-word]')) { app.saveAsWord('planBody', '家游汇-行程规划'); return; }
       if (e.target.closest('[data-build-map]')) { if (window.planMap && renderedPlan) window.planMap.build(renderedPlan.data, renderedPlan.vals); return; }
       if (e.target.closest('[data-close-map]')) { const shell = document.getElementById('planMapShell'); if (shell) shell.hidden = true; return; }
@@ -732,7 +732,10 @@
       <div class="result-actions">
         <button class="btn btn-primary" type="button" data-open-workspace>进入地图工作台</button>
         <button class="btn btn-ghost" type="button" data-print-plan>打印 / 存为 PDF</button>
+        <button class="btn btn-ghost" type="button" data-save-img>📷 保存为图片</button>
       </div>`;
+    // 恢复态在桌面端不进入工作台时，也要有完整正文可打印/导出
+    renderPlanPrintSheet(data, vals, planRenderParts(data));
   }
   /* 旧行程是在另一种语言下生成的：提示用户，并允许一键用当前语言重生成 */
   function showLangMismatch(p) {
@@ -869,7 +872,8 @@
         <span class="dpw-spacer"></span>
         <button class="btn btn-ghost" type="button" data-dpw-back>← 返回修改</button>
         <button class="btn btn-ghost" type="button" data-dpw-word>导出 Word</button>
-        <button class="btn btn-ghost" type="button" data-dpw-image>保存图片</button>`;
+        <button class="btn btn-ghost" type="button" data-dpw-image>保存图片</button>
+        <button class="btn btn-primary" type="button" data-dpw-print>🖨️ 打印 / 存为 PDF</button>`;
     }
     const mapHost = document.getElementById('dpwMapHost');
     if (mapHost) {
@@ -1061,6 +1065,10 @@
     document.body.classList.remove('plan-workspace-mode');
     const ws = document.getElementById('desktopPlanWorkspace');
     if (ws) ws.hidden = true;
+    // 返回表单后不保留打印文档，避免误打印旧结果；再次打开工作台会重新生成
+    const sheet = document.getElementById('planPrintSheet');
+    if (sheet) sheet.innerHTML = '';
+    document.body.classList.remove('plan-has-print-sheet');
     const body = document.getElementById('planBody');
     if (body) {
       body.hidden = false;
@@ -1080,7 +1088,8 @@
     ws.addEventListener('click', (e) => {
       if (e.target.closest('[data-dpw-back]')) { backToForm(); return; }
       if (e.target.closest('[data-dpw-word]')) { app.saveAsWord('dpwItinerary', '家游汇-行程规划'); return; }
-      if (e.target.closest('[data-dpw-image]')) { app.saveAsImage('dpwItinerary', '家游汇-行程规划.png'); return; }
+      if (e.target.closest('[data-dpw-image]')) { savePlanImage('家游汇-行程规划.png'); return; }
+      if (e.target.closest('[data-dpw-print]')) { window.print(); return; }
       const del = e.target.closest('[data-dpw-del]');
       if (del) {
         const di = Number(del.dataset.dayIndex);
@@ -1124,10 +1133,8 @@
     });
   }
 
-  function renderPlan(el, data, vals) {
-    data = dedupePlanData(data);
-    renderedPlan = { data, vals };
-    document.body.classList.add('plan-has-result');
+  /* 行程文档内容（屏幕结果区、打印/导出共用） */
+  function planRenderParts(data) {
     const dayHtml = (data.days || []).map((d, i) => `
       <div class="day-card" style="animation-delay:${(0.05 + i * 0.12).toFixed(2)}s">
         <div class="day-head">
@@ -1185,21 +1192,35 @@
         ${rtIn}
         <p class="rt-foot">数据来自 12306 实时官方查询，请以 12306 实际为准</p>
       </div>` : '';
-    if (window.innerWidth > 900) {
-      renderDesktopWorkspace(data, vals, { rtHtml, bg, tp, rt });
-      return;
-    }
-    const mapHost = document.getElementById('dpwMapHost');
-    if (mapHost) mapHost.innerHTML = '';
-    document.body.classList.remove('plan-workspace-mode');
-    el.innerHTML = `
-      <div class="result-head">
-        <h3>🗺️ ${app.esc(data.title || '行程规划')}</h3>
-        <span class="provider-tag">${data.provider === 'ai' ? '🐱 AI 主理人生成 · ' + app.esc(data.model || '') : '📋 内置规划引擎'}</span>
-      </div>
+    return { dayHtml, tp, bg, rt, rtHtml };
+  }
+
+  /* 屏幕结果区与打印文档共用的正文；print=true 时去掉地图入口和操作按钮 */
+  function planDetailBody(data, vals, parts, opts = {}) {
+    const isPrint = !!opts.print;
+    const travelers = Number(vals && vals.elderly || 0) + Number(vals && vals.adults || 0) + Number(vals && vals.children || 0);
+    const daysN = (data.days || []).length;
+    const enUI = !!(window.i18n && window.i18n.lang === 'en');
+    const metaBits = [
+      daysN ? (enUI ? daysN + ' days' : daysN + ' 天') : '',
+      travelers ? (enUI ? travelers + ' travelers' : travelers + ' 人同行') : '',
+      data.budget && data.budget.totalPerPerson ? (enUI ? 'about ' + data.budget.totalPerPerson + ' pp' : '人均 ' + data.budget.totalPerPerson) : ''
+    ].filter(Boolean).join(' · ');
+    const headHtml = isPrint
+      ? `<header class="plan-print-head">
+          <h1>${app.esc(data.title || '行程规划')}</h1>
+          ${metaBits ? `<p class="plan-print-meta">${app.esc(metaBits)}</p>` : ''}
+          ${data.summary ? `<p class="plan-print-summary">${app.esc(data.summary)}</p>` : ''}
+        </header>`
+      : `<div class="result-head">
+          <h3>🗺️ ${app.esc(data.title || '行程规划')}</h3>
+          <span class="provider-tag">${data.provider === 'ai' ? '🐱 AI 主理人生成 · ' + app.esc(data.model || '') : '📋 内置规划引擎'}</span>
+        </div>`;
+    const uiEn = () => !!(window.i18n && window.i18n.lang === 'en');
+    return `${headHtml}
       ${data.aiError ? `<p class="form-hint" style="color:var(--danger)">AI 调用失败，已自动使用内置方案：${app.esc(data.aiError)}</p>` : ''}
-      ${data.summary ? `<p style="color:var(--ink-soft);margin-bottom:14px">${app.esc(data.summary)}</p>` : ''}
-      <div class="plan-map-cta" id="planMapCta">
+      ${!isPrint && data.summary ? `<p style="color:var(--ink-soft);margin-bottom:14px">${app.esc(data.summary)}</p>` : ''}
+      ${isPrint ? '' : `<div class="plan-map-cta" id="planMapCta">
         <div>
           <strong>🗺️ ${uiEn() ? 'Map plan' : '地图规划'}</strong>
           <span>${uiEn() ? 'Confirm the text itinerary, then generate a day-by-day map route.' : '确认文字行程后，生成逐日地点与路线地图。'}</span>
@@ -1217,32 +1238,81 @@
           <div id="planMapStops" class="plan-map-stops"></div>
         </div>
         <p class="plan-map-foot">${uiEn() ? 'Route order is indicative; use AMap navigation for actual travel.' : '路线为地点顺序示意，实际交通请以高德导航为准。'}</p>
-      </div>
-      ${rtHtml}
+      </div>`}
+      ${parts.rtHtml}
       <div class="transport-box"><h4>🚄 交通安排</h4>
-        ${tp.outbound ? `<p><b>去程：</b>${app.esc(tp.outbound)}</p>` : ''}
-        ${tp.inbound ? `<p><b>返程：</b>${app.esc(tp.inbound)}</p>` : ''}
-        ${tp.local ? `<p><b>当地：</b>${app.esc(tp.local)}</p>` : ''}
+        ${parts.tp.outbound ? `<p><b>去程：</b>${app.esc(parts.tp.outbound)}</p>` : ''}
+        ${parts.tp.inbound ? `<p><b>返程：</b>${app.esc(parts.tp.inbound)}</p>` : ''}
+        ${parts.tp.local ? `<p><b>当地：</b>${app.esc(parts.tp.local)}</p>` : ''}
       </div>
       <div class="budget-box"><h4>💰 费用估算（人均）</h4>
-        ${bg.transport ? `<p>🚄 ${app.esc(bg.transport)}</p>` : ''}
-        ${bg.accommodation ? `<p>🏨 ${app.esc(bg.accommodation)}</p>` : ''}
-        ${bg.meals ? `<p>🍜 ${app.esc(bg.meals)}</p>` : ''}
-        ${bg.tickets ? `<p>🎫 ${app.esc(bg.tickets)}</p>` : ''}
-        ${bg.totalPerPerson ? `<p class="total">合计：${app.esc(bg.totalPerPerson)}</p>` : ''}
-        ${bg.note ? `<p style="font-size:.85rem">${app.esc(bg.note)}</p>` : ''}
+        ${parts.bg.transport ? `<p>🚄 ${app.esc(parts.bg.transport)}</p>` : ''}
+        ${parts.bg.accommodation ? `<p>🏨 ${app.esc(parts.bg.accommodation)}</p>` : ''}
+        ${parts.bg.meals ? `<p>🍜 ${app.esc(parts.bg.meals)}</p>` : ''}
+        ${parts.bg.tickets ? `<p>🎫 ${app.esc(parts.bg.tickets)}</p>` : ''}
+        ${parts.bg.totalPerPerson ? `<p class="total">合计：${app.esc(parts.bg.totalPerPerson)}</p>` : ''}
+        ${parts.bg.note ? `<p style="font-size:.85rem">${app.esc(parts.bg.note)}</p>` : ''}
       </div>
       ${(data.dietaryNotes || []).length ? `<div class="dietary-box"><h4>🥢 忌食与用餐提醒</h4><ul>${data.dietaryNotes.map((n) => `<li>${app.esc(n)}</li>`).join('')}</ul></div>` : ''}
-      ${dayHtml}
+      ${parts.dayHtml}
       ${(data.tips || []).length ? `<div class="tips-box"><strong>💡 出行提醒</strong><ul>${data.tips.map((t) => `<li>${app.esc(t)}</li>`).join('')}</ul></div>` : ''}
-      ${(data.toolTrace || []).length ? `<div class="agent-trace"><h4>🧰 AI 工具轨迹</h4><ol>${data.toolTrace.map((item) => `<li><b>${app.esc(item.name)}</b><span>${app.esc(item.summary || (item.ok ? '已完成' : '失败'))}</span><small>${Number(item.durationMs || 0)} ms</small></li>`).join('')}</ol></div>` : ''}
-      ${(data.citations || []).length ? `<div class="source-box"><h4>🔎 依据来源</h4><p class="source-note">以下内容经本地知识库检索后加入 AI 上下文。</p><ol class="source-list">${data.citations.map((item) => `<li><a href="${app.esc(item.url)}" target="_blank" rel="noopener"><b>${app.esc(item.title)}</b></a><span>${app.esc(item.snippet)}</span><small>${app.esc(item.source)}</small></li>`).join('')}</ol></div>` : ''}
-      <div class="result-actions">
+      ${!isPrint && (data.toolTrace || []).length ? `<div class="agent-trace"><h4>🧰 AI 工具轨迹</h4><ol>${data.toolTrace.map((item) => `<li><b>${app.esc(item.name)}</b><span>${app.esc(item.summary || (item.ok ? '已完成' : '失败'))}</span><small>${Number(item.durationMs || 0)} ms</small></li>`).join('')}</ol></div>` : ''}
+      ${!isPrint && (data.citations || []).length ? `<div class="source-box"><h4>🔎 依据来源</h4><p class="source-note">以下内容经本地知识库检索后加入 AI 上下文。</p><ol class="source-list">${data.citations.map((item) => `<li><a href="${app.esc(item.url)}" target="_blank" rel="noopener"><b>${app.esc(item.title)}</b></a><span>${app.esc(item.snippet)}</span><small>${app.esc(item.source)}</small></li>`).join('')}</ol></div>` : ''}
+      ${isPrint ? `<p class="plan-print-foot">${enUI ? 'Jiayouhui · Family travel planning' : '家游汇 · 家庭旅游推荐与攻略选择'}</p>` : ''}`;
+  }
+
+  function planActionsHtml() {
+    return `<div class="result-actions">
         <button class="btn btn-primary" type="button" data-print-plan>🖨️ 打印 / 存为 PDF</button>
         <button class="btn btn-ghost" type="button" data-save-img>📷 保存为图片</button>
         <button class="btn btn-ghost" type="button" data-save-parts>✂️ 三等分拼图</button>
         <button class="btn btn-ghost" type="button" data-save-word>📝 导出 Word</button>
       </div>`;
+  }
+
+  /* 打印 / 导出图片专用文档：屏幕隐身，打印时只显示它 */
+  function ensurePlanPrintSheet() {
+    let sheet = document.getElementById('planPrintSheet');
+    if (sheet) return sheet;
+    sheet = document.createElement('article');
+    sheet.id = 'planPrintSheet';
+    sheet.className = 'plan-print-sheet';
+    sheet.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(sheet);
+    return sheet;
+  }
+
+  function renderPlanPrintSheet(data, vals, parts) {
+    const sheet = ensurePlanPrintSheet();
+    sheet.innerHTML = planDetailBody(data, vals, parts || planRenderParts(data), { print: true });
+    document.body.classList.add('plan-has-print-sheet');
+  }
+
+  function savePlanImage(filename) {
+    ensurePlanPrintSheet();
+    app.saveAsImage('planPrintSheet', filename || '家游汇-行程规划.png', { captureClass: 'capturing', canvas: { windowWidth: 1200 } });
+  }
+
+  function savePlanImageParts(filename) {
+    ensurePlanPrintSheet();
+    app.saveAsImageParts('planPrintSheet', filename || '家游汇-行程规划.png', 3, { captureClass: 'capturing', canvas: { windowWidth: 1200 } });
+  }
+
+  function renderPlan(el, data, vals) {
+    data = dedupePlanData(data);
+    renderedPlan = { data, vals };
+    document.body.classList.add('plan-has-result');
+    const parts = planRenderParts(data);
+    if (window.innerWidth > 900) {
+      renderDesktopWorkspace(data, vals, { rtHtml: parts.rtHtml, bg: parts.bg, tp: parts.tp, rt: parts.rt });
+      renderPlanPrintSheet(data, vals, parts);
+      return;
+    }
+    const mapHost = document.getElementById('dpwMapHost');
+    if (mapHost) mapHost.innerHTML = '';
+    document.body.classList.remove('plan-workspace-mode');
+    el.innerHTML = planDetailBody(data, vals, parts) + planActionsHtml();
+    renderPlanPrintSheet(data, vals, parts);
   }
 
   function addChatMsg(role, text) {

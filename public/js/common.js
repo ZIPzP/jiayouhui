@@ -1000,7 +1000,9 @@
   // （.day-card 的 dayRise 起点是 opacity:0），导致逐日行程被截成一片空白。
   // 这里在克隆体里统一关掉动画/过渡，并把滚动入场元素强制显示。
   const CAPTURE_CSS = '*,*::before,*::after{animation:none!important;transition:none!important;}' +
-    'html.js [data-reveal],html.js .reveal{opacity:1!important;transform:none!important;filter:none!important;}';
+    'html.js [data-reveal],html.js .reveal{opacity:1!important;transform:none!important;filter:none!important;}' +
+    // 行程打印文档在屏幕上用 opacity:0 隐身，截图时必须让克隆体真正可见
+    '#planPrintSheet.capturing{display:block!important;opacity:1!important;z-index:1!important;}';
   function captureOptions() {
     return {
       backgroundColor: '#ffffff',
@@ -1015,16 +1017,18 @@
     a.href = href;
     a.click();
   }
-  async function saveAsImage(elId, filename) {
+  async function saveAsImage(elId, filename, options) {
+    const opts = options || {};
     const el = document.getElementById(elId);
     if (!el) return;
     if (!window.html2canvas) { toast('当前浏览器暂不支持截图，请用「打印 / 存为 PDF」'); return; }
+    const actions = el.querySelector('.result-actions');
+    const prev = actions ? actions.style.display : '';
+    if (actions) actions.style.display = 'none'; // 截图时先藏按钮
+    if (opts.captureClass) el.classList.add(opts.captureClass);
     try {
-      const actions = el.querySelector('.result-actions');
-      const prev = actions ? actions.style.display : '';
-      if (actions) actions.style.display = 'none'; // 截图时先藏按钮
-      const canvas = await window.html2canvas(el, captureOptions());
-      if (actions) actions.style.display = prev;
+      const canvasOpts = Object.assign(captureOptions(), opts.canvas || {});
+      const canvas = await window.html2canvas(el, canvasOpts);
       const a = document.createElement('a');
       a.download = filename || '家游汇.png';
       a.href = canvas.toDataURL('image/png');
@@ -1032,10 +1036,14 @@
       toast('✅ 图片已保存');
     } catch (e) {
       toast('保存图片失败，请用「打印 / 存为 PDF」');
+    } finally {
+      if (actions) actions.style.display = prev;
+      if (opts.captureClass) el.classList.remove(opts.captureClass);
     }
   }
   /* 三等分拼图：整图只截一次，切成 3 段后横向并排合成 1 张（图变矮变宽，手机放大左右滑动看） */
-  async function saveAsImageParts(elId, filename, parts) {
+  async function saveAsImageParts(elId, filename, parts, options) {
+    const opts = options || {};
     const el = document.getElementById(elId);
     if (!el) return;
     if (!window.html2canvas) { toast('当前浏览器暂不支持截图，请用「打印 / 存为 PDF」'); return; }
@@ -1043,8 +1051,10 @@
     const actions = el.querySelector('.result-actions');
     const prev = actions ? actions.style.display : '';
     if (actions) actions.style.display = 'none';
+    if (opts.captureClass) el.classList.add(opts.captureClass);
     try {
-      const src = await window.html2canvas(el, captureOptions());
+      const canvasOpts = Object.assign(captureOptions(), opts.canvas || {});
+      const src = await window.html2canvas(el, canvasOpts);
       const sliceH = Math.ceil(src.height / n);
       const gap = Math.round(src.width * 0.03) + 16; // 列间距（随宽度自适应）
       const out = document.createElement('canvas');
@@ -1072,6 +1082,7 @@
       toast('导出失败，请用「打印 / 存为 PDF」');
     } finally {
       if (actions) actions.style.display = prev;
+      if (opts.captureClass) el.classList.remove(opts.captureClass);
     }
   }
   /* 导出 Word：生成真正的 .docx（OOXML），不再用 HTML 伪装成 .doc */

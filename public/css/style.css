@@ -2272,3 +2272,163 @@ body.plan-workspace-mode .dpw-map {
     padding: 24px 20px;
   }
 }
+
+/* ---------- 打印 / 导出图片专用文档 ----------
+   桌面工作台是固定高度三栏（内部滚动），直接截屏或打印只会得到首屏。
+   #planPrintSheet 始终保存一份完整的纵向行程文档：屏幕隐身，
+   截图时临时显示，打印时只显示它。 */
+.plan-print-sheet {
+  display: none;
+  color: var(--ink);
+  background: #fff;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.plan-print-sheet.capturing {
+  display: block !important;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 900px;
+  padding: 40px;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.plan-print-sheet .plan-print-head {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--primary);
+}
+
+.plan-print-sheet .plan-print-head h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.plan-print-sheet .plan-print-meta {
+  margin: 0 0 6px;
+  color: var(--primary-dark);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.plan-print-sheet .plan-print-summary {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.plan-print-sheet .plan-print-foot {
+  margin: 22px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11px;
+  text-align: center;
+}
+
+.plan-print-sheet .day-card,
+.plan-print-sheet .transport-box,
+.plan-print-sheet .budget-box,
+.plan-print-sheet .dietary-box,
+.plan-print-sheet .tips-box {
+  margin-bottom: 14px;
+  box-shadow: none;
+}
+
+.plan-print-sheet .day-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+@media print {
+  @page {
+    margin: 13mm 11mm;
+  }
+
+  html {
+    background: #fff !important;
+    background-image: none !important;
+  }
+
+  body.plan-has-print-sheet {
+    background: #fff !important;
+    background-image: none !important;
+  }
+
+  /* 工作台/页面的全屏装饰层（body::before）不要印到纸上 */
+  body.plan-has-print-sheet::before,
+  body.plan-has-print-sheet::after {
+    display: none !important;
+    background: none !important;
+  }
+
+  body.plan-has-print-sheet > *:not(#planPrintSheet) {
+    display: none !important;
+  }
+
+  body.plan-has-print-sheet #planPrintSheet {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    z-index: auto !important;
+    font-size: 11pt;
+  }
+
+  #planPrintSheet *,
+  #planPrintSheet *::before,
+  #planPrintSheet *::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  #planPrintSheet .plan-print-head h1 {
+    font-size: 20pt;
+  }
+
+  #planPrintSheet .day-card,
+  #planPrintSheet .transport-box,
+  #planPrintSheet .budget-box,
+  #planPrintSheet .dietary-box,
+  #planPrintSheet .tips-box,
+  #planPrintSheet .schedule-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #planPrintSheet .day-head,
+  #planPrintSheet .plan-print-head {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* 打包清单：屏幕上是 sticky 内部滚动卡片，打印时必须展开 */
+  body.packing-page .packing-layout > .result-card,
+  body.packing-page .result-card {
+    position: static !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body.packing-page .packing-layout,
+  body.packing-page .packing-layout > .result-card,
+  body.packing-page .packing-layout .result-body {
+    display: block !important;
+  }
+}
