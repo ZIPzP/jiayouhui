@@ -203,6 +203,27 @@
     });
   }
 
+  // 途径城市没有内置经纬度时，用地理编码取城市中心，保证点位不会全部堆在主城市
+  const cityCenterCache = {};
+  function geocodeCity(AMap, name) {
+    const key = clean(name).replace(/[省市]$/, '');
+    if (!key) return Promise.resolve(null);
+    if (cityCenterCache[key] !== undefined) return Promise.resolve(cityCenterCache[key]);
+    return new Promise((resolve) => {
+      AMap.plugin(['AMap.Geocoder'], () => {
+        const geocoder = new AMap.Geocoder({ city: key });
+        geocoder.getLocation(key, (state, result) => {
+          const geo = state === 'complete' && result && result.geocodes && result.geocodes[0];
+          const loc = geo && geo.location;
+          if (!loc) { cityCenterCache[key] = null; return resolve(null); }
+          const point = { lng: Number(loc.lng), lat: Number(loc.lat) };
+          cityCenterCache[key] = Number.isFinite(point.lng) && Number.isFinite(point.lat) ? point : null;
+          resolve(cityCenterCache[key]);
+        });
+      });
+    });
+  }
+
   // 宽松搜索：不限城市，但只接受地址属于当前城市的 POI，主要用于村/片区/餐馆名
   function searchPlaceLoose(AMap, city, keyword, kind) {
     return new Promise((resolve) => {
@@ -437,8 +458,40 @@
       return hit || name;
     };
     const isFlight = /飞机|航班|flight|air/i.test(String((vals || {}).transport || ''));
-    days.forEach((day) => {
-      const dayCity = pickCity(day.city);
+    // 老数据/AI 漏填 city 时按行程文本推断城市，仍有缺口的按天数比例分配
+    const normCity = (s) => clean(s).replace(/[省市]$/, '');
+    const dayText = (i) => {
+      const src = (data && data.days || [])[i];
+      if (!src) return '';
+      const parts = [src.title || ''];
+      (src.schedule || []).forEach((s) => parts.push(s.activity || ''));
+      (src.meals || []).forEach((m) => parts.push(m.recommend || ''));
+      return parts.join(' ');
+    };
+    const totalDays = days.length;
+    const perCity = Math.max(1, Math.floor(totalDays / Math.max(1, knownCities.length)));
+    const mainCount = Math.max(1, totalDays - perCity * Math.max(0, knownCities.length - 1));
+    const cityByIndex = (i) => {
+      if (knownCities.length <= 1 || i < mainCount) return city;
+      const k = Math.min(knownCities.length - 1, 1 + Math.floor((i - mainCount) / perCity));
+      return knownCities[k];
+    };
+    const resolveDayCity = (day, i) => {
+      const direct = clean(day.city);
+      if (direct) return pickCity(direct);
+      const text = dayText(i);
+      let best = '';
+      let bestPos = -1;
+      knownCities.forEach((name) => {
+        const key = normCity(name);
+        if (!key) return;
+        const pos = text.lastIndexOf(key);
+        if (pos > bestPos) { bestPos = pos; best = name; }
+      });
+      return bestPos >= 0 ? best : cityByIndex(i);
+    };
+    days.forEach((day, i) => {
+      const dayCity = resolveDayCity(day, i);
       day.city = dayCity;
       const isMain = dayCity === city;
       // 主目的地用经纬度做近似兜底；途经城市没有坐标，只能走地名检索
@@ -537,14 +590,27 @@
       const approxBase = dest && Number.isFinite(Number(dest.lon)) && Number.isFinite(Number(dest.lat))
         ? { lng: Number(dest.lon), lat: Number(dest.lat) }
         : null;
-      const approxItems = approxBase
-        ? unlocated.filter((item) => (clean(item.city) || city) === city && (item.type !== '餐饮' || item.foodSpecific))
-        : [];
-      const approximate = approxItems.map((item) => ({
-        ...item,
-        approx: true,
-        poi: { name: item.keyword, address: '', lng: approxBase.lng, lat: approxBase.lat, typecode: '' }
+      // 主城市直接用目的地坐标；途经城市实时地理编码取城市中心
+      const centers = {};
+      if (approxBase) centers[city] = approxBase;
+      const pendingCities = [...new Set(unlocated.map((item) => clean(item.city) || city))]
+        .filter((name) => name && !centers[name]);
+      await Promise.all(pendingCities.map(async (name) => {
+        const point = await geocodeCity(AMap, name);
+        if (point) centers[name] = point;
       }));
+      if (token !== buildToken) return;
+      const approxCandidates = unlocated.filter((item) => centers[clean(item.city) || city] && (item.type !== '餐饮' || item.foodSpecific));
+      const approximate = approxCandidates.map((item, i) => {
+        const base = centers[clean(item.city) || city];
+        const jitter = (i % 7) * 0.0025;
+        return {
+          ...item,
+          approx: true,
+          poi: { name: item.keyword, address: '', lng: base.lng + jitter, lat: base.lat + jitter * 0.6, typecode: '' }
+        };
+      });
+      const approxItems = approxCandidates;
       const unlocatedShown = unlocated.filter((item) => !approxItems.includes(item)).filter((item) => item.type !== '餐饮' || item.foodSpecific);
       const mapped = valid.concat(approximate);
       const markerItems = [];
