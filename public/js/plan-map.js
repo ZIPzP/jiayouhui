@@ -139,6 +139,7 @@
       out.push({
         day: Number(day.day) || out.length + 1,
         title: day.title || '',
+        city: clean(day.city || ''),
         isReturn: isReturnDay,
         stops: stops.slice(0, 5)
       });
