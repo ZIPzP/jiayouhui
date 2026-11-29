@@ -68,6 +68,19 @@ test.after(() => {
 
 test('服务端额度状态与耗尽拦截', async () => {
   const clientId = 'client_credits_integration';
+  let invalidInvite = await fetch(base + '/api/ai/invite', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: INVITE })
+  });
+  assert.equal(invalidInvite.status, 400);
+  invalidInvite = await fetch(base + '/api/ai/invite', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: INVITE, clientId: 'short' })
+  });
+  assert.equal(invalidInvite.status, 400);
+
   const invite = await fetch(base + '/api/ai/invite', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

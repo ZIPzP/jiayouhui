@@ -626,6 +626,19 @@
     if (!document.getElementById('pl-dest').value.trim()) problems.push(uiEn ? 'destination missing' : '目的地城市没填写');
     if (!document.getElementById('pl-start').value) problems.push(uiEn ? 'departure date missing' : '去程日期没选择');
     if (!document.getElementById('pl-end').value) problems.push(uiEn ? 'return date missing' : '返程日期没选择');
+    if (!problems.length) {
+      const start = new Date(document.getElementById('pl-start').value + 'T00:00:00Z');
+      const end = new Date(document.getElementById('pl-end').value + 'T00:00:00Z');
+      const span = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+      const selectedDays = Number(document.getElementById('pl-days').value);
+      if (!Number.isFinite(span) || span < 1) {
+        problems.push(uiEn ? 'return date cannot be earlier than departure' : '返程日期不能早于去程日期');
+      } else if (span > 14) {
+        problems.push(uiEn ? 'trips are limited to 14 days' : '单次行程最多支持 14 天');
+      } else if (!Number.isInteger(selectedDays) || selectedDays !== span) {
+        problems.push(uiEn ? `selected dates cover ${span} days, not ${selectedDays}` : `所选日期共 ${span} 天，与填写的 ${selectedDays} 天不一致`);
+      }
+    }
     if (problems.length) {
       document.body.classList.add('plan-has-result');
       empty.hidden = true; bodyEl.hidden = false;
@@ -762,7 +775,7 @@
   function renderRestoredPlan(el, data, vals) {
     const days = Array.isArray(data.days) ? data.days.length : 0;
     const travelers = Number(vals.elderly || 0) + Number(vals.adults || 0) + Number(vals.children || 0);
-    const budget = data.budget && data.budget.totalPerPerson ? data.budget.totalPerPerson : '';
+    const budget = data.budget && data.budget.totalPerPerson ? String(data.budget.totalPerPerson) : '';
     renderedPlan = { data, vals };
     document.body.classList.add('plan-has-result');
     el.innerHTML = `
@@ -774,7 +787,7 @@
       <div class="restored-plan-summary">
         <span><b>${days}</b> 天行程</span>
         <span><b>${travelers || '—'}</b> 人同行</span>
-        <span><b>${budget || '—'}</b> 人均预算</span>
+        <span><b>${app.esc(budget || '—')}</b> 人均预算</span>
       </div>
       <p class="form-hint">上次生成的行程已恢复。需要查看地图和逐日安排时再进入工作台。</p>
       <div class="result-actions">

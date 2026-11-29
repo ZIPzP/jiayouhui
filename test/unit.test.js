@@ -94,6 +94,105 @@ test('customDestination 生成可用目的地的骨架', () => {
   assert.ok(Array.isArray(d.highlights));
 });
 
+test('局部修改能识别带空格的“第 2 天”及各种目标天写法', () => {
+  assert.equal(planner.targetDayFromText('把第 2 天下午改成室内景点'), 2);
+  assert.equal(planner.targetDayFromText('把第2天下午改成室内景点'), 2);
+  assert.equal(planner.targetDayFromText('修改第二天下午'), 2);
+  assert.equal(planner.targetDayFromText('change Day 2 afternoon'), 2);
+});
+
+test('AI 行程结构不完整时降级为规则引擎', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.7 });
+  ai.chat = async () => JSON.stringify({ title: '空行程', summary: '缺天', days: [] });
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+  const result = await planner.buildPlan({
+    destination: DEST,
+    origin: '上海',
+    returnDest: '',
+    startDate: '2026-12-01',
+    endDate: '2026-12-02',
+    days: 2,
+    transport: '飞机',
+    travelTime: '上午',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    dietary: [],
+    budget: '舒适型',
+    pace: '标准',
+    accommodation: '',
+    interests: [],
+    notes: ''
+  }, { lang: 'zh' });
+  assert.equal(result.provider, 'rule');
+  assert.equal(result.days.length, 2);
+  assert.match(result.aiError, /结构不完整/);
+});
+
+test('AI 打包清单与攻略为空时降级且不标记成功', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.7 });
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+
+  ai.chat = async () => JSON.stringify({ items: [] });
+  const pack = await recommend.recommend({
+    destination: DEST,
+    month: 11,
+    durationDays: 3,
+    durationLabel: '3 天',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    interests: [],
+    mode: '简略',
+    notes: '',
+    tripContext: null
+  }, { lang: 'zh' });
+  assert.equal(pack.provider, 'rule');
+  assert.ok(pack.items.length > 0);
+  assert.match(pack.aiError, /结构不完整/);
+
+  ai.chat = async () => JSON.stringify({ title: '空攻略', sections: [] });
+  const guide = await recommend.aiGuide(DEST, { lang: 'zh' });
+  assert.equal(guide.provider, 'rule');
+  assert.ok(guide.sections.length > 0);
+  assert.match(guide.aiError, /结构不完整/);
+});
+
+test('局部修改只替换目标天，未指定天保持原样', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  const current = planner.rulePlan({
+    destination: DEST,
+    origin: '上海',
+    startDate: '2026-12-01',
+    days: 2,
+    transport: '飞机',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    dietary: [],
+    interests: [],
+    budget: '舒适型',
+    pace: '标准'
+  }, 'zh');
+  const changed = JSON.parse(JSON.stringify(current));
+  const originalFirstTitle = current.days[0].title;
+  changed.days[0].title = '不应被采用';
+  changed.days[1].title = '室内博物馆慢游';
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.25 });
+  ai.chat = async () => JSON.stringify({ reply: '已修改第二天', targetDay: 2, plan: changed });
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+
+  const result = await planner.revisePlan('把第 2 天下午改成室内景点', current, { lang: 'zh' }, null);
+  assert.equal(result.changed, true);
+  assert.equal(result.plan.days[0].title, originalFirstTitle);
+  assert.equal(result.plan.days[1].title, '室内博物馆慢游');
+});
+
 /* ---------- 城市归一 ---------- */
 test('cityEn 输出英文城市名', () => {
   assert.equal(planner.cityEn('西安'), "Xi'an");

@@ -57,16 +57,28 @@ test('服务端行程任务完成真实工具调用闭环', async (t) => {
             content: JSON.stringify({
               title: '北京 2天家庭行程',
               summary: '结合本地适老与亲子依据生成的测试行程。',
-              days: [{
-                day: 1,
-                dateLabel: '12月1日 周二',
-                title: '故宫慢游',
-                schedule: [{ time: '上午', activity: '故宫', detail: '预留午休，减少步行' }],
-                meals: [],
-                transport: '地铁',
-                accommodation: '市区酒店',
-                costPerPerson: '约 500 元'
-              }],
+              days: [
+                {
+                  day: 1,
+                  dateLabel: '12月1日 周二',
+                  title: '故宫慢游',
+                  schedule: [{ time: '上午', activity: '故宫', detail: '预留午休，减少步行' }],
+                  meals: [],
+                  transport: '地铁',
+                  accommodation: '市区酒店',
+                  costPerPerson: '约 500 元'
+                },
+                {
+                  day: 2,
+                  dateLabel: '12月2日 周三',
+                  title: '颐和园慢游',
+                  schedule: [{ time: '上午', activity: '颐和园', detail: '午后返程' }],
+                  meals: [],
+                  transport: '地铁',
+                  accommodation: '返程',
+                  costPerPerson: '约 300 元'
+                }
+              ],
               transportPlan: { outbound: '飞机', inbound: '飞机', local: '地铁' },
               budget: { totalPerPerson: '约 1500 元' },
               dietaryNotes: [],

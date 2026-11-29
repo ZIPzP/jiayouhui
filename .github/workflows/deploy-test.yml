@@ -13,7 +13,11 @@ on:
 
 concurrency:
   group: deploy-test
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  RELEASE_FILE: jiayouhui-test-${{ github.sha }}.tar.gz
+  REMOTE_UPLOAD_DIR: /tmp/jiayouhui-upload-test/${{ github.sha }}
 
 jobs:
   verify:
@@ -53,13 +57,13 @@ jobs:
           kill $SERVER_PID
 
       - name: 打包部署文件
-        run: git archive --format=tar.gz --output=jiayouhui-release.tar.gz HEAD
+        run: git archive --format=tar.gz --output="${{ env.RELEASE_FILE }}" HEAD
 
       - name: 上传部署产物
         uses: actions/upload-artifact@v4
         with:
           name: test-release
-          path: jiayouhui-release.tar.gz
+          path: ${{ env.RELEASE_FILE }}
           retention-days: 3
 
   deploy-test:
@@ -80,8 +84,8 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: admin
           key: ${{ secrets.SSH_KEY }}
-          source: release/jiayouhui-release.tar.gz
-          target: /tmp/jiayouhui-upload
+          source: release/${{ env.RELEASE_FILE }}
+          target: ${{ env.REMOTE_UPLOAD_DIR }}
 
       - name: SSH 部署测试环境
         uses: appleboy/ssh-action@v1.0.3
@@ -94,28 +98,29 @@ jobs:
             set -euo pipefail
             export PATH=$PATH:/usr/local/bin:/usr/bin
             TEST_DIR=/opt/jiayouhui-test
-            ARCHIVE=$(find /tmp/jiayouhui-upload -name jiayouhui-release.tar.gz -type f | head -n1)
+            REMOTE_DIR='${{ env.REMOTE_UPLOAD_DIR }}'
+            RELEASE_FILE='${{ env.RELEASE_FILE }}'
+            RUNNER_DIR="/tmp/jiayouhui-test-runner-${{ github.run_id }}-${{ github.run_attempt }}"
+            ARCHIVE=$(find "$REMOTE_DIR" -name "$RELEASE_FILE" -type f -print -quit)
             test -n "$ARCHIVE"
             sudo mkdir -p "$TEST_DIR"
             sudo chown "$USER":"$USER" "$TEST_DIR"
-            # 增量 tar 不会删除历史文件，精确清除已退役的实验页与测试路由资源。
-            sudo rm -f \
-              "$TEST_DIR/public/profile-test.html" "$TEST_DIR/public/profile-test.css" "$TEST_DIR/public/js/profile-test.js" \
-              "$TEST_DIR/public/plan-map-lab.html" "$TEST_DIR/public/js/plan-map-lab.js" \
-              "$TEST_DIR/public/route-lab.html" "$TEST_DIR/public/js/route-lab.js"
-            tar -xf "$ARCHIVE" -C "$TEST_DIR"
-            cd "$TEST_DIR"
-            printf "%s\n" "${{ github.sha }}" > .deploy-revision
-            if [ -f /opt/jiayouhui/config.local.json ] && [ ! -f config.local.json ]; then
-              sudo cp /opt/jiayouhui/config.local.json config.local.json
-              sudo chown "$USER":"$USER" config.local.json
-              chmod 600 config.local.json
+            if [ -f /opt/jiayouhui/config.local.json ] && [ ! -f "$TEST_DIR/config.local.json" ]; then
+              sudo cp /opt/jiayouhui/config.local.json "$TEST_DIR/config.local.json"
+              sudo chown "$USER":"$USER" "$TEST_DIR/config.local.json"
+              chmod 600 "$TEST_DIR/config.local.json"
             fi
-            sed -i "s/\r$//" deploy/smoke-test.sh deploy/server-setup.sh 启动.sh
-            mkdir -p logs
-            pm2 delete jiayouhui-test >/dev/null 2>&1 || true
-            pm2 start ecosystem.test.config.js
+            sudo rm -rf "$RUNNER_DIR"
+            sudo mkdir -p "$RUNNER_DIR"
+            sudo tar -xzf "$ARCHIVE" -C "$RUNNER_DIR" deploy/release.sh
+            sudo env \
+              DEPLOY_SUDO=sudo \
+              DEPLOY_REVISION='${{ github.sha }}' \
+              DEPLOY_BACKUP_ROOT=/opt/jiayouhui-deploy-backups \
+              DEPLOY_RESTART_COMMAND='pm2 restart jiayouhui-test --update-env || pm2 start ecosystem.test.config.js' \
+              BASE_URL=http://127.0.0.1:3001 \
+              bash "$RUNNER_DIR/deploy/release.sh" \
+                "$ARCHIVE" "$TEST_DIR" jiayouhui-test
             pm2 save
-            sleep 3
-            BASE_URL=http://127.0.0.1:3001 bash deploy/smoke-test.sh
+            sudo rm -rf "$RUNNER_DIR" "$REMOTE_DIR"
             echo "测试环境部署成功"

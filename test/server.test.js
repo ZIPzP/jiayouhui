@@ -134,6 +134,18 @@ test('行程接口参数校验（缺出发城市 / 同日往返 / 非法天数�
     patch: { previous: { result: 'x'.repeat(70000) } }
   });
   assert.equal(r.status, 413);
+
+  // 非法日历日期、超长行程、日期与天数矛盾都必须拒绝
+  r = await post({ destinationId: 'beijing', origin: '上海', startDate: '2026-02-30', endDate: '2026-03-02', days: 2 });
+  assert.equal(r.status, 400);
+  r = await post({ destinationId: 'beijing', origin: '上海', startDate: '2026-12-01', endDate: '2026-12-20', days: 20 });
+  assert.equal(r.status, 400);
+  r = await post({ destinationId: 'beijing', origin: '上海', startDate: '2026-12-01', endDate: '2026-12-03', days: 2 });
+  assert.equal(r.status, 400);
+
+  // 拼音输入先规范化，再判断出发地与目的地同城
+  r = await post({ destinationId: 'beijing', origin: 'beijing', startDate: '2026-12-01', endDate: '2026-12-03', days: 3 });
+  assert.equal(r.status, 400);
 });
 
 test('后台任务：提交 → 轮询 → 拿到规则引擎行程', async () => {
@@ -286,6 +298,15 @@ test('静态页面与安全响应头', async () => {
   assert.ok(r.headers.get('strict-transport-security'));
   const html = await r.text();
   assert.ok(html.includes('家游汇'));
+});
+
+test('恢复摘要对预算字段转义且 plan.js 缓存版本已更新', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const planJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'plan.js'), 'utf8');
+  const planHtml = fs.readFileSync(path.join(ROOT, 'public', 'plan.html'), 'utf8');
+  assert.match(planJs, /app\.esc\(budget \|\| '—'\)/);
+  assert.match(planHtml, /plan\.js\?v=20261129security1/);
 });
 
 test('定价页展示与单次成本一致的额度和套餐', async () => {

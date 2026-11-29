@@ -109,3 +109,64 @@ test('AI 客户端解析 SSE 思考与逐字内容', async (t) => {
   assert.deepEqual(reasoning, ['先分析']);
   assert.equal(mock.requests[0].stream, true);
 });
+
+test('AI 客户端拒绝同步与流式请求的重定向', async (t) => {
+  let targetHits = 0;
+  const server = http.createServer((req, res) => {
+    if (req.url === '/target') {
+      targetHits++;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{"ok":true}');
+    }
+    res.writeHead(302, { Location: '/target' });
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const address = server.address();
+  const settings = {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    apiKey: 'test-key',
+    keySource: 'server',
+    allowPrivateBaseUrl: true,
+    model: 'test-model',
+    lang: 'zh'
+  };
+  await assert.rejects(() => ai.chatRaw(settings, [{ role: 'user', content: 'test' }]), /redirect/i);
+  await assert.rejects(() => ai.chatStream(settings, [{ role: 'user', content: 'test' }]), /redirect/i);
+  assert.equal(targetHits, 0, '重定向目标不能被请求');
+});
+
+test('浏览器自定义 AI 端点拒绝私网地址', async (t) => {
+  const server = http.createServer((_req, res) => res.end('{}'));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const address = server.address();
+  await assert.rejects(() => ai.chatRaw({
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    apiKey: 'test-key',
+    keySource: 'browser',
+    allowPrivateBaseUrl: false,
+    model: 'test-model',
+    lang: 'zh'
+  }, [{ role: 'user', content: 'test' }]), /公网主机|private/i);
+});
+
+test('DNS 校验结果用于固定连接地址，后续 DNS 变化不会生效', async () => {
+  let lookups = 0;
+  const lookup = async () => {
+    lookups++;
+    return [{ address: '93.184.216.34', family: 4 }];
+  };
+  const resolved = await ai.assertPublicHost('example.test', lookup);
+  assert.deepEqual(resolved, { address: '93.184.216.34', family: 4 });
+  const pinned = ai.pinnedLookup(resolved.address, resolved.family);
+  const got = await new Promise((resolve, reject) => {
+    pinned('example.test', { all: false }, (error, address, family) => {
+      if (error) reject(error);
+      else resolve({ address, family });
+    });
+  });
+  assert.deepEqual(got, { address: '93.184.216.34', family: 4 });
+  assert.equal(lookups, 1);
+});

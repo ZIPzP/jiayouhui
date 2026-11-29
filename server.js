@@ -173,7 +173,8 @@ class CapacityError extends Error {}
  * 因此任务完成 / 失败时把结果写一份到 tmp/jobs/，重启后仍可取回；过期由清扫任务删除。
  * 注意：id 来自查询参数，必须严格校验格式后再拼路径，否则会变成任意文件读取。
  */
-const JOBS_DIR = path.join(ROOT, 'tmp', 'jobs');
+const JOBS_DIR = process.env.JOB_STORE_DIR || path.join(ROOT, 'tmp', 'jobs');
+const SHUTDOWN_JOB_GRACE_MS = Math.max(1000, Number(process.env.SHUTDOWN_JOB_GRACE_MS || 7000));
 const JOB_ID_RE = /^j[0-9a-f]{32}$/;
 /** 任务结果落盘文件路径（id 已被严格校验，防路径穿越） */
 function jobFile(id) { return path.join(JOBS_DIR, id + '.json'); }
@@ -187,11 +188,55 @@ function persistJob(id, job) {
       error: job.error || null,
       createdAt: job.createdAt,
       owner: job.owner || '',
+      charge: job.charge || null,
+      refunded: !!job.refunded,
       expiresAt: Date.now() + JOB_TTL
     };
-    fs.writeFileSync(jobFile(id), JSON.stringify(payload), 'utf8');
+    const temp = `${jobFile(id)}.${process.pid}.tmp`;
+    fs.writeFileSync(temp, JSON.stringify(payload), 'utf8');
+    fs.renameSync(temp, jobFile(id));
   } catch (e) {
     console.error('[job persist]', e && e.message);
+  }
+}
+
+/** 启动时恢复意外中断的 running 记录：标记失败并按原扣款金额幂等退款。 */
+function recoverInterruptedJobs() {
+  try {
+    fs.mkdirSync(JOBS_DIR, { recursive: true });
+    for (const name of fs.readdirSync(JOBS_DIR)) {
+      if (!name.endsWith('.json')) continue;
+      const file = path.join(JOBS_DIR, name);
+      let data;
+      try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+      if (!data || data.status !== 'running') continue;
+      let refunded = false;
+      const charge = data.charge;
+      if (charge && charge.accountId && charge.chargeId && Number(charge.amount) > 0) {
+        try {
+          const result = credits.refund(charge.accountId, charge.action, charge.chargeId, charge.amount);
+          refunded = !!(result && result.ok);
+        } catch (error) {
+          console.error('[job recover refund]', error && error.message);
+        }
+      }
+      data.status = 'error';
+      data.error = refunded
+        ? '服务重启导致任务中断，已自动退回本次额度'
+        : '服务重启导致任务中断';
+      data.result = null;
+      data.refunded = refunded;
+      data.expiresAt = Date.now() + JOB_TTL;
+      try {
+        const temp = `${file}.${process.pid}.tmp`;
+        fs.writeFileSync(temp, JSON.stringify(data), 'utf8');
+        fs.renameSync(temp, file);
+      } catch (error) {
+        console.error('[job recover write]', error && error.message);
+      }
+    }
+  } catch (error) {
+    console.error('[job recover]', error && error.message);
   }
 }
 /** 从磁盘读取未过期的任务结果（含 id 格式校验） */
@@ -226,13 +271,27 @@ function runningJobs() {
   return n;
 }
 /** 提交一个后台任务并返回 jobId（限制并发，完成后落盘） */
-function runJob(fn, owner) {
+const activeJobPromises = new Set();
+function runJob(fn, owner, charge) {
   if (runningJobs() >= MAX_JOBS) throw new CapacityError('busy');
   // 任务 id 用密码学随机：避免被枚举后取走他人行程结果
   const id = 'j' + crypto.randomUUID().replace(/-/g, '');
-  jobs.set(id, { status: 'running', createdAt: Date.now(), owner: owner || '' });
+  const job = {
+    status: 'running',
+    createdAt: Date.now(),
+    owner: owner || '',
+    charge: charge && charge.charged ? {
+      accountId: charge.accountId,
+      chargeId: charge.chargeId,
+      action: charge.action,
+      amount: charge.cost
+    } : null,
+    refunded: false
+  };
+  jobs.set(id, job);
+  persistJob(id, job);
   const expire = () => { jobs.delete(id); };
-  Promise.resolve()
+  const task = Promise.resolve()
     .then(() => fn((event) => {
       const current = jobs.get(id);
       if (current && current.status === 'running') {
@@ -241,28 +300,70 @@ function runJob(fn, owner) {
     }))
     .then((result) => {
       const j = jobs.get(id);
-      if (!j) return;
+      if (!j || j.status !== 'running') return;
       j.status = 'done';
       j.result = result;
+      j.refunded = !!(charge && charge.refunded);
       persistJob(id, j);
       setTimeout(expire, JOB_TTL).unref();
     })
     .catch((e) => {
       const j = jobs.get(id);
-      if (!j) return;
+      if (!j || j.status !== 'running') return;
       j.status = 'error';
       j.error = String((e && e.message) || e);
+      j.refunded = !!(charge && charge.refunded);
       persistJob(id, j);
       setTimeout(expire, JOB_TTL).unref();
     });
+  job.promise = task;
+  activeJobPromises.add(task);
+  task.then(() => activeJobPromises.delete(task), () => activeJobPromises.delete(task));
   // 兜底：卡死的 running 任务也按时清理
   setTimeout(() => { const j = jobs.get(id); if (j && j.status === 'running') jobs.delete(id); }, JOB_TTL * 4).unref();
   return id;
 }
+
+/** 标记中断中的任务为失败，并按持久化扣款记录执行幂等退款。 */
+function interruptRunningJobs(reason) {
+  for (const [id, job] of jobs) {
+    if (job.status !== 'running') continue;
+    job.status = 'error';
+    job.error = reason;
+    job.result = null;
+    job.progress = null;
+    if (job.charge && !job.refunded) {
+      try {
+        const result = credits.refund(job.charge.accountId, job.charge.action, job.charge.chargeId, job.charge.amount);
+        job.refunded = !!(result && result.ok);
+      } catch (error) {
+        console.error('[job interrupt refund]', error && error.message);
+      }
+    }
+    persistJob(id, job);
+  }
+}
+
+/** 等待所有已提交的后台任务收尾；返回是否在时限内全部结束。 */
+function waitForJobsToSettle(timeoutMs) {
+  const pending = [...jobs.values()]
+    .filter((job) => job.status === 'running' && job.promise)
+    .map((job) => job.promise);
+  if (!pending.length) return Promise.resolve(true);
+  let timer;
+  const timedOut = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(false), Math.max(1000, timeoutMs));
+  });
+  return Promise.race([
+    Promise.allSettled(pending).then(() => true),
+    timedOut
+  ]).finally(() => clearTimeout(timer));
+}
+
 /** 统一的「提交后台任务」响应：队列已满时明确返回 503，不落成 500 服务器错误 */
-function startJob(res, lang, fn, req) {
+function startJob(res, lang, fn, req, charge) {
   let jobId;
-  try { jobId = runJob(fn, req ? clientIp(req) : ''); }
+  try { jobId = runJob(fn, req ? clientIp(req) : '', charge); }
   catch (e) {
     if (e instanceof CapacityError) return sendJson(res, 503, { error: MSG(lang).busy });
     throw e;
@@ -358,6 +459,25 @@ const config = ai.loadConfig();
 const destinations = (readJson(path.join(ROOT, 'data', 'destinations.json')) || { destinations: [] }).destinations || [];
 // 中国城市名单（输入提示/城市自查用）
 const cities = (readJson(path.join(ROOT, 'data', 'cities.json')) || { cities: [] }).cities || [];
+
+/** 只接受严格 YYYY-MM-DD，并拒绝 2026-02-30 这类会被 Date 自动进位的日期。 */
+function parseIsoDateOnly(value) {
+  const text = String(value || '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date;
+}
+
+/** 计算含首尾两天的行程天数。 */
+function inclusiveDays(start, end) {
+  if (!start || !end) return 0;
+  return Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+}
 /* 接口错误文案（中英双语）：英文站点不返回中文 */
 const API_MSG = {
   zh: {
@@ -422,13 +542,12 @@ const MSG = (lang) => API_MSG[lang === 'en' ? 'en' : 'zh'];
 const reqLang = (req) => { const h = String((req.headers && req.headers['x-lang']) || '').toLowerCase(); return h === 'en' ? 'en' : 'zh'; };
 
 const CLIENT_ID_RE = /^[A-Za-z0-9_-]{16,80}$/;
-/** 从邀请令牌里解析出账户标识（旧令牌回落为派生 id） */
+/** 从邀请令牌里解析出账户标识（必须绑定合法设备 ID） */
 function aiAccountId(body, req) {
   const token = String((body && body.aiToken) || (req && req.headers && req.headers['x-ai-token']) || '');
   const data = ai.readAiToken(token);
   if (!data) return '';
-  if (CLIENT_ID_RE.test(String(data.sub || ''))) return String(data.sub);
-  return 'legacy-' + crypto.createHash('sha256').update(token).digest('hex').slice(0, 40);
+  return CLIENT_ID_RE.test(String(data.sub || '')) ? String(data.sub) : '';
 }
 
 /** 服务端 Key 场景下按操作扣减额度，浏览器自带 Key 不计费 */
@@ -444,13 +563,14 @@ function chargeAiAction(res, body, action) {
   const settings = ai.getSettings(overrides);
   if (settings.keySource !== 'server') return { ok: true, charged: false, settings };
   const tokenData = ai.readAiToken(overrides.aiToken);
-  const claimedClient = String((body && body.clientId) || '');
-  if (!tokenData || (tokenData.sub && tokenData.sub !== claimedClient)) {
+  const claimedClient = String((body && body.clientId) || '').trim();
+  if (!tokenData || !CLIENT_ID_RE.test(claimedClient) || tokenData.sub !== claimedClient) {
     return { ok: false, status: 401, error: 'AI token is invalid for this client.' };
   }
   const accountId = aiAccountId(body);
   if (!accountId) return { ok: false, status: 401, error: 'AI token is invalid.' };
-  const result = credits.consume(accountId, action);
+  const chargeId = 'ch_' + crypto.randomUUID();
+  const result = credits.consume(accountId, action, chargeId);
   if (!result.ok) {
     return {
       ok: false,
@@ -463,14 +583,17 @@ function chargeAiAction(res, body, action) {
     };
   }
   if (Number.isFinite(result.status.credits)) res.setHeader('X-AI-Credits', String(result.status.credits));
-  return { ok: true, charged: true, accountId, action, cost: result.cost, usage: result.status, settings };
+  return { ok: true, charged: !!result.charged, chargeId, accountId, action, cost: result.cost, usage: result.status, settings };
 }
 
 /** AI 调用失败时退回额度（失败不扣次数） */
 function refundAiAction(charge) {
-  if (charge && charge.charged && charge.accountId) {
-    credits.refund(charge.accountId, charge.action);
+  if (charge && charge.charged && charge.accountId && !charge.refunded) {
+    const result = credits.refund(charge.accountId, charge.action, charge.chargeId, charge.cost);
+    if (result && result.ok) charge.refunded = true;
+    return result;
   }
+  return null;
 }
 // 城市拼音别名（供英文/拼音输入匹配，构建时生成，无需运行时依赖）
 const cityPinyin = readJson(path.join(ROOT, 'data', 'city-pinyin.json')) || {};
@@ -615,13 +738,13 @@ async function handleApi(req, res, pathname) {
     const code = typeof (body && body.code) === 'string' ? body.code.trim() : '';
     if (!code || code.length > 64) return sendJson(res, 400, { error: L.inviteWrong });
     const clientId = typeof (body && body.clientId) === 'string' ? body.clientId.trim() : '';
-    if (clientId && !CLIENT_ID_RE.test(clientId)) return sendJson(res, 400, { error: 'Invalid client id' });
+    if (!CLIENT_ID_RE.test(clientId)) return sendJson(res, 400, { error: 'A valid client id is required' });
     if (ai.verifyInvite(code)) {
       g.n = 0; g.lockedUntil = 0; inviteFails.set(ip, g);
       return sendJson(res, 200, {
         ok: true,
         aiToken: ai.signAiToken(clientId),
-        usage: clientId ? credits.getStatus(clientId) : null
+        usage: credits.getStatus(clientId)
       });
     }
     g.n++;
@@ -766,7 +889,7 @@ async function handleApi(req, res, pathname) {
       mode: String(body.mode || '简略').trim(),
       notes: String(body.notes || '').trim(),
     };
-    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', lang: body.lang === 'en' ? 'en' : 'zh' };
+    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', clientId: body.clientId || '', lang: body.lang === 'en' ? 'en' : 'zh' };
     const charge = chargeAiAction(res, body, 'packing');
     if (!charge.ok) return sendJson(res, charge.status, { error: charge.error, code: charge.code, usage: charge.usage });
     if (runningJobs() >= MAX_JOBS) {
@@ -782,7 +905,7 @@ async function handleApi(req, res, pathname) {
         refundAiAction(charge);
         throw error;
       }
-    }, req);
+    }, req, charge);
   }
 
   // POST /api/ai-guide —— AI 生成目的地攻略
@@ -792,7 +915,7 @@ async function handleApi(req, res, pathname) {
     try { body = JSON.parse(await readBody(req)); } catch { return sendJson(res, 400, { error: MSG(reqLang(req)).badJson }); }
     const dest = destinations.find((d) => d.id === body.destinationId);
     if (!dest) return sendJson(res, 400, { error: MSG(body.lang).needDestId });
-    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', lang: body.lang === 'en' ? 'en' : 'zh' };
+    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', clientId: body.clientId || '', lang: body.lang === 'en' ? 'en' : 'zh' };
     const charge = chargeAiAction(res, body, 'guide');
     if (!charge.ok) return sendJson(res, charge.status, { error: charge.error, code: charge.code, usage: charge.usage });
     try {
@@ -840,14 +963,17 @@ async function handleApi(req, res, pathname) {
     }
     // 出发城市与目的地不能相同（否则行程无参考价值）
     const originCity = findCity(origin);
-    const destRealName = body.destinationId === 'custom' ? customName : ((destinations.find((d) => d.id === body.destinationId) || {}).name || '');
-    if (originCity && destRealName && String(originCity.name).replace(/[省市]$/, '') === String(destRealName).replace(/[省市]$/, '')) {
+    const destRealName = String(dest.name || '').trim();
+    const destinationCity = findCity(destRealName);
+    const destinationKey = cityKeyOf((destinationCity || {}).name || destRealName);
+    if (originCity && destinationKey && cityKeyOf(originCity.name) === destinationKey) {
       return sendJson(res, 400, { error: L.sameCity(destRealName) });
     }
     const returnDest = String(body.returnDest || '').trim();
     if (returnDest) {
-      if (!findCity(returnDest)) return sendJson(res, 400, { error: L.returnNotFound(returnDest) });
-      if (String(findCity(returnDest).name).replace(/[省市]$/, '') === String(destRealName).replace(/[省市]$/, '')) {
+      const returnCity = findCity(returnDest);
+      if (!returnCity) return sendJson(res, 400, { error: L.returnNotFound(returnDest) });
+      if (cityKeyOf(returnCity.name) === destinationKey) {
         return sendJson(res, 400, { error: L.returnSame });
       }
     }
@@ -874,18 +1000,44 @@ async function handleApi(req, res, pathname) {
       if (!waypoints.includes(city.name)) waypoints.push(city.name);
     }
     // 必填项：去程/返程日期（减少 AI 猜测、节省 token）
-    const startDate = String(body.startDate || '').trim();
-    const endDate = String(body.endDate || '').trim();
-    if (!startDate) return sendJson(res, 400, { error: L.needStart });
-    if (!endDate) return sendJson(res, 400, { error: L.needEnd });
-    if (endDate < startDate) return sendJson(res, 400, { error: L.endBeforeStart });
+    const startDateText = String(body.startDate || '').trim();
+    const endDateText = String(body.endDate || '').trim();
+    if (!startDateText) return sendJson(res, 400, { error: L.needStart });
+    if (!endDateText) return sendJson(res, 400, { error: L.needEnd });
+    const startDateValue = parseIsoDateOnly(startDateText);
+    const endDateValue = parseIsoDateOnly(endDateText);
+    if (!startDateValue || !endDateValue) {
+      return sendJson(res, 400, {
+        error: body.lang === 'en' ? 'Dates must be valid and use YYYY-MM-DD' : '日期必须是有效日期，格式为 YYYY-MM-DD'
+      });
+    }
+    const spanDays = inclusiveDays(startDateValue, endDateValue);
+    if (spanDays < 1) return sendJson(res, 400, { error: L.endBeforeStart });
+    if (spanDays > 14) {
+      return sendJson(res, 400, {
+        error: body.lang === 'en' ? 'Trips are limited to 14 days' : '单次行程最多支持 14 天'
+      });
+    }
+    const requestedDays = body.days === undefined || body.days === null || body.days === '' ? spanDays : Number(body.days);
+    if (!Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > 14) {
+      return sendJson(res, 400, {
+        error: body.lang === 'en' ? 'Trip length must be an integer from 1 to 14 days' : '行程天数必须是 1–14 之间的整数'
+      });
+    }
+    if (requestedDays !== spanDays) {
+      return sendJson(res, 400, {
+        error: body.lang === 'en'
+          ? `The selected dates cover ${spanDays} days, but the trip length is ${requestedDays} days`
+          : `所选日期共 ${spanDays} 天，与填写的 ${requestedDays} 天不一致`
+      });
+    }
     const params = {
       destination: dest,
       origin: (findCity(origin) || {}).name || origin,
       returnDest: returnDest ? ((findCity(returnDest) || {}).name || returnDest) : '',
-      startDate: body.startDate || '',
-      endDate: body.endDate || '',
-      days: clampInt(body.days, 1, 14, 3),
+      startDate: startDateText,
+      endDate: endDateText,
+      days: requestedDays,
       transport: String(body.transport || '').trim(),
       travelTime: String(body.travelTime || '上午').trim(),
       elderly: clampInt(body.elderly, 0, 20, 0),
@@ -899,7 +1051,7 @@ async function handleApi(req, res, pathname) {
       notes: String(body.notes || '').trim().slice(0, 500),
       waypoints,
     };
-    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', lang: body.lang === 'en' ? 'en' : 'zh' };
+    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', clientId: body.clientId || '', lang: body.lang === 'en' ? 'en' : 'zh' };
     // 防成本炸弹：局部修改补丁携带的原文不允许无限大（否则单次请求可推出几十万 token）
     if (body.patch && JSON.stringify(body.patch).length > MAX_PATCH_CHARS) {
       return sendJson(res, 413, { error: L.tooLarge });
@@ -1004,7 +1156,7 @@ async function handleApi(req, res, pathname) {
         refundAiAction(charge);
         throw error;
       }
-    }, req);
+    }, req, charge);
   }
 
   // POST /api/plan/revise —— AI 行程管家：预览式局部修改
@@ -1022,7 +1174,7 @@ async function handleApi(req, res, pathname) {
     if (JSON.stringify(body.currentPlan).length > MAX_PLAN_CHARS) {
       return sendJson(res, 413, { error: MSG(body.lang).tooLarge });
     }
-    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', lang: body.lang === 'en' ? 'en' : 'zh' };
+    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', clientId: body.clientId || '', lang: body.lang === 'en' ? 'en' : 'zh' };
     const charge = chargeAiAction(res, body, 'revision');
     if (!charge.ok) return sendJson(res, charge.status, { error: charge.error, code: charge.code, usage: charge.usage });
     if (runningJobs() >= MAX_JOBS) {
@@ -1038,7 +1190,7 @@ async function handleApi(req, res, pathname) {
         refundAiAction(charge);
         throw error;
       }
-    }, req);
+    }, req, charge);
   }
 
   // POST /api/chat/stream —— AI 主理人 SSE：阶段状态 + 逐字输出 + 引用
@@ -1049,7 +1201,7 @@ async function handleApi(req, res, pathname) {
     const message = String(body.message || '').trim();
     if (!message) return sendJson(res, 400, { error: MSG(reqLang(req)).needQuestion });
     if (message.length > MAX_CHAT_CHARS) return sendJson(res, 400, { error: MSG(body.lang).tooLarge });
-    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', lang: body.lang === 'en' ? 'en' : 'zh' };
+    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', clientId: body.clientId || '', lang: body.lang === 'en' ? 'en' : 'zh' };
     const history = sanitizeChatHistory(body.history);
     const prepared = planner.prepareChat(message, history, overrides, body.tripContext || null);
     const settings = ai.getSettings(overrides);
@@ -1168,7 +1320,7 @@ async function handleApi(req, res, pathname) {
     if (!bytes.length || bytes.length > 480 * 1024) {
       return sendJson(res, 413, { error: lang === 'en' ? 'The compressed image must be under 480 KB' : '压缩后的图片需小于 480 KB' });
     }
-    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', lang };
+    const overrides = { apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model, aiToken: body.aiToken || '', clientId: body.clientId || '', lang };
     const settings = ai.getSettings(overrides);
     if (!settings.apiKey) {
       return sendJson(res, 503, { error: lang === 'en' ? 'Screenshot recognition needs an AI key' : '攻略截图识别需要配置 AI Key' });
@@ -1384,18 +1536,42 @@ process.on('uncaughtException', (e) => { console.error('[uncaughtException]', e)
 process.on('unhandledRejection', (e) => { console.error('[unhandledRejection]', e); });
 
 let shuttingDown = false;
-/** 优雅关闭：停止接收新连接并给在跑请求收尾时间 */
-function shutdown(signal) {
+/** 优雅关闭：停止接收新连接，等待后台任务；超时任务明确失败并退款。 */
+async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[shutdown] 收到 ${signal}，停止接收新连接…`);
-  server.close(() => { console.log('[shutdown] 已正常退出'); process.exit(0); });
-  // 兜底：10 秒内仍有长连接未结束则强制退出
-  setTimeout(() => { console.log('[shutdown] 超时，强制退出'); process.exit(0); }, 10000).unref();
+  const closed = new Promise((resolve) => server.close(resolve));
+  const hardTimer = setTimeout(() => {
+    interruptRunningJobs('服务停止超时，任务已中断并退回额度');
+    server.closeAllConnections?.();
+    console.log('[shutdown] 超时，强制退出');
+    process.exit(1);
+  }, SHUTDOWN_JOB_GRACE_MS + 3000);
+  try {
+    const drained = await waitForJobsToSettle(SHUTDOWN_JOB_GRACE_MS);
+    if (!drained) interruptRunningJobs('服务正在重启，任务已中断并退回额度');
+    await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, 1500))]);
+    server.closeAllConnections?.();
+    clearTimeout(hardTimer);
+    console.log('[shutdown] 已正常退出');
+    process.exit(0);
+  } catch (error) {
+    clearTimeout(hardTimer);
+    interruptRunningJobs('服务关闭失败，任务已中断并退回额度');
+    console.error('[shutdown]', error && error.message);
+    process.exit(1);
+  }
 }
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+if (process.env.SHUTDOWN_TEST_MODE === '1' && typeof process.send === 'function') {
+  process.on('message', (message) => {
+    if (message === 'shutdown') shutdown('test-ipc');
+  });
+}
 
+recoverInterruptedJobs();
 const port = Number(process.env.PORT || config.port || 3000);
 const host = process.env.HOST || '0.0.0.0';
 server.listen(port, host, () => {
