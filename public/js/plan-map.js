@@ -9,6 +9,7 @@
   let amapPromise = null;
   let map = null;
   let infoWindow = null;
+  let focusAnchor = null;
   let hotelMarker = null;
   let currentStops = [];
   let buildToken = 0;
@@ -549,6 +550,9 @@
         ? [Number(dest.lon), Number(dest.lat)]
         : [116.397, 39.908];
       map = new AMap.Map(canvas, { zoom: 11, center: initialCenter, viewMode: '2D', resizeEnable: true, lang: (window.i18n && window.i18n.lang === 'en') ? 'en' : 'zh_cn' });
+      focusAnchor = (dest && Number.isFinite(Number(dest.lon)) && Number.isFinite(Number(dest.lat)))
+        ? [Number(dest.lon), Number(dest.lat)]
+        : initialCenter;
       // 显式打开滚轮/双击缩放，并放宽缩放级别，方便放大看街道与周边 POI
       if (map && typeof map.setStatus === 'function') {
         map.setStatus({ scrollWheel: true, doubleClickZoom: true, dragEnable: true, zoomEnable: true, keyboardEnable: false });
@@ -785,7 +789,16 @@
     }
   }
 
-  function zoomIn() { if (map && typeof map.zoomIn === 'function') map.zoomIn(); }
+  function zoomIn() {
+    if (!map) return;
+    const z = Number(map.getZoom && map.getZoom()) || 11;
+    // 全省视野时直接放大落在山里；先回到主目的地再逐级放大
+    if (z <= 10.5 && focusAnchor && typeof map.setZoomAndCenter === 'function') {
+      map.setZoomAndCenter(Math.min(20, z + 1), focusAnchor);
+      return;
+    }
+    if (typeof map.zoomIn === 'function') map.zoomIn();
+  }
   function zoomOut() { if (map && typeof map.zoomOut === 'function') map.zoomOut(); }
   function getZoom() { return map && typeof map.getZoom === 'function' ? map.getZoom() : null; }
 
