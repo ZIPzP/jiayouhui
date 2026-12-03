@@ -155,7 +155,7 @@
     };
     const openDialog = (tab = 'membership') => {
       openTab(tab);
-      if (notice) notice.textContent = tx('支付接口尚未接入，本页只记录购买意向，不会产生扣款。', 'Payment is not connected. This page only records intent and takes no payment.');
+      if (notice) notice.textContent = tx('相关付款功能还在测试，当前仅记录购买意向，不会扣款。', 'Payment is still in testing. This page only records intent and takes no payment.');
       if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
     };
     $$('[data-open-billing]').forEach((button) => button.addEventListener('click', () => openDialog(button.dataset.openTab || 'membership')));
@@ -176,12 +176,45 @@
     });
   }
 
+  function renderAccount(account, usage) {
+    const node = $('#memberAccount');
+    if (!node) return;
+    if (!account) {
+      node.innerHTML = tx('未登录', 'Not signed in') + ' · <a href="/login.html">' + tx('登录 / 注册', 'Sign in / Register') + '</a>';
+      return;
+    }
+    const safe = window.app.esc(account.username);
+    node.innerHTML = tx('已登录', 'Signed in') + '：<strong>' + safe + '</strong> · <button class="text-action" type="button" id="profileLogout">' + tx('退出登录', 'Sign out') + '</button>';
+    $('#profileLogout')?.addEventListener('click', async () => {
+      try { await window.app.api('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+      try {
+        window.app.state.ai.aiToken = '';
+        localStorage.setItem('jyh_ai', JSON.stringify(window.app.state.ai));
+      } catch { /* ignore */ }
+      window.app.state.account = null;
+      location.reload();
+    });
+  }
+
   async function refreshUsage() {
     const label = $('#aiCreditStatus');
     if (!label) return;
+    await window.app.refreshAccount();
+    const account = window.app.state.account;
+    const sessionUsage = window.app.state.aiUsage;
+    renderAccount(account, sessionUsage);
+    if (account) {
+      const credits = sessionUsage && Number.isFinite(Number(sessionUsage.credits)) ? Number(sessionUsage.credits) : null;
+      label.textContent = credits == null
+        ? tx('正在读取账户额度…', 'Loading account balance…')
+        : (credits > 0
+          ? tx(`当前剩余 ${credits} 点 AI 额度。`, `${credits} AI credits remaining.`)
+          : tx('AI 额度已用完，请充值后再使用。', 'AI credits exhausted. Please top up to continue.'));
+      return;
+    }
     const token = window.app?.state?.ai?.aiToken || '';
     if (!token) {
-      label.textContent = tx('登录解锁后可查看 AI 额度。', 'Unlock AI access to view your balance.');
+      label.textContent = tx('登录后可查看 AI 额度；也可以使用体验码解锁。', 'Sign in to view AI credits, or unlock with an access code.');
       return;
     }
     try {

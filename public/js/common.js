@@ -195,7 +195,8 @@
     clientId: loadClientId(),
     aiUsage: null,
     serverKey: false,
-    aiUnlocked: false
+    aiUnlocked: false,
+    account: null
   };
 
   /* ---------------- 工具 ---------------- */
@@ -214,6 +215,7 @@
     const headers = Object.assign({}, opts.headers || {});
     // 让服务端错误信息也跟随界面语言（解析请求体之前就能拿到）
     headers['x-lang'] = (window.i18n && window.i18n.lang) || 'zh';
+    headers['x-client-id'] = state.clientId;
     const r = await fetch(path, Object.assign({}, opts, { headers }));
     const data = await r.json().catch(() => ({}));
     const creditHeader = r.headers.get('X-AI-Credits');
@@ -638,6 +640,15 @@
       const start = actions.querySelector('.btn-start-desktop');
       actions.insertBefore(link, start || null);
     }
+    if (actions && !document.querySelector('.nav-account-link')) {
+      const link = document.createElement('a');
+      link.className = 'btn btn-ghost nav-account-link';
+      link.href = '/login.html';
+      link.textContent = '登录';
+      link.title = '登录 / 注册';
+      const profileLink = actions.querySelector('.nav-profile-link');
+      actions.insertBefore(link, profileLink || actions.querySelector('.btn-start-desktop') || null);
+    }
     const links = document.getElementById('navLinks');
     if (links && !links.querySelector('[data-nav="profile"]')) {
       const link = document.createElement('a');
@@ -646,6 +657,39 @@
       link.textContent = '旅行档案';
       links.appendChild(link);
     }
+    if (links && !links.querySelector('.nav-account-link')) {
+      const link = document.createElement('a');
+      link.className = 'nav-account-link';
+      link.href = '/login.html';
+      link.textContent = '登录 / 注册';
+      links.appendChild(link);
+    }
+  }
+
+  /** 同步会话账户：更新导航入口、AI 令牌与额度（未登录时保持旧邀请码令牌） */
+  function setAccountUI(user) {
+    state.account = user || null;
+    $$('.nav-account-link').forEach((link) => {
+      link.textContent = user ? user.username : (link.closest('#navLinks') ? '登录 / 注册' : '登录');
+      link.href = user ? '/profile.html' : '/login.html';
+      link.title = user ? '我的账户：' + user.username : '登录 / 注册';
+    });
+  }
+  async function refreshAccount() {
+    try {
+      const r = await api('/api/auth/me');
+      if (r && r.user) {
+        setAccountUI(r.user);
+        if (r.aiToken) {
+          state.ai = Object.assign({}, state.ai, { aiToken: r.aiToken });
+          try { localStorage.setItem('jyh_ai', JSON.stringify(state.ai)); } catch { /* ignore */ }
+        }
+        if (r.usage) state.aiUsage = r.usage;
+        updateAiHints();
+      } else {
+        setAccountUI(null);
+      }
+    } catch { setAccountUI(null); }
   }
 
   /* ---------------- 导航高亮 ---------------- */
@@ -896,6 +940,7 @@
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     ensureShell();
     ensureProfileEntry();
+    refreshAccount();
     applyElderly();
     adaptLegacyMobileNav();
     injectIconSprite();
@@ -1220,7 +1265,7 @@
   }
 
   window.__jyhImgFallback = imgFallback;
-  window.app = { state, api, esc, toast, $, $$, imgFallback, setBg, updateAiHints, pollJob, normCity, findCityInList, cityAutocomplete, saveAsImage, saveAsImageParts, saveAsWord, aiPayload, resolveCity, cityKey, loadTripHistory, recordTrip, clearTripHistory };
+  window.app = { state, api, esc, toast, $, $$, imgFallback, setBg, updateAiHints, pollJob, normCity, findCityInList, cityAutocomplete, saveAsImage, saveAsImageParts, saveAsWord, aiPayload, resolveCity, cityKey, loadTripHistory, recordTrip, clearTripHistory, refreshAccount, setAccountUI };
 
   document.addEventListener('DOMContentLoaded', init);
 })();

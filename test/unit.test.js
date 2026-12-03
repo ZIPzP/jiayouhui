@@ -58,6 +58,11 @@ test('AI 邀请令牌绑定客户端且拒绝错误客户端', () => {
     assert.equal(ai.verifyAiToken(token, clientId), true);
     assert.equal(ai.verifyAiToken(token, 'client_abcdefghijkl'), false);
     assert.equal(ai.readAiToken(token).sub, clientId);
+    const accountId = 'u_0123456789abcdef01234567';
+    const accountToken = ai.signAiToken(clientId, accountId);
+    assert.equal(ai.verifyAiToken(accountToken, clientId), true);
+    assert.equal(ai.readAiToken(accountToken).acct, accountId);
+    assert.throws(() => ai.signAiToken(clientId, 'bad account'), /valid account id/);
   } finally {
     if (oldInvite === undefined) delete process.env.AI_INVITE_CODE;
     else process.env.AI_INVITE_CODE = oldInvite;

@@ -86,3 +86,16 @@ test('退款按 chargeId 幂等且使用实际扣款金额', () => {
   assert.equal(replay.refunded, 0);
   assert.equal(replay.status.credits, 15);
 });
+
+test('注册赠送从 0 起算且 grantId 幂等，不叠加默认 15 点', () => {
+  const accountId = 'u_0123456789abcdef01234567';
+  const grantId = 'gr_credits_test_0001';
+  const first = credits.grant(accountId, 300, grantId);
+  assert.equal(first.added, 300);
+  assert.equal(first.status.credits, 300);
+  const duplicate = credits.grant(accountId, 300, grantId);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(duplicate.status.credits, 300);
+  const second = credits.grant(accountId, 20, 'gr_credits_test_0002');
+  assert.equal(second.status.credits, 320);
+});

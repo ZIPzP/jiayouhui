@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 · 家游汇</title>
+  <meta name="description" content="登录家游汇，领取 300 点 AI 行程额度，和家人一起规划下一次出发。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>" />
+  <link rel="stylesheet" href="/css/login.css?v=20261203login1" />
+</head>
+<body>
+  <div class="auth-page">
+    <section class="auth-visual" aria-label="家游汇品牌介绍">
+      <div class="visual-photo" aria-hidden="true"></div>
+      <div class="visual-shade" aria-hidden="true"></div>
+      <div class="visual-top">
+        <a class="auth-brand" href="/">
+          <span class="brand-mark">🏡</span>
+          <span class="brand-text">家游汇<small>Family Trip Hub</small></span>
+        </a>
+        <span class="visual-badge" data-zh="为全家而设计" data-en="Made for the whole family">为全家而设计</span>
+      </div>
+      <div class="visual-copy">
+        <p class="visual-eyebrow" data-zh="AI 家庭旅行助手" data-en="AI family travel planner">AI 家庭旅行助手</p>
+        <h1 data-zh="把每一次出发，变成全家的共同记忆。" data-en="Turn every departure into a memory the whole family keeps.">把每一次出发，变成全家的共同记忆。</h1>
+        <p class="visual-lead" data-zh="按老人和孩子的节奏规划路线，查实时高铁、生成每日安排，把琐碎交给 AI，把时间留给家人。" data-en="Routes paced for parents and kids, live train times, and day-by-day plans. Let AI handle the details and keep the time for family.">按老人和孩子的节奏规划路线，查实时高铁、生成每日安排，把琐碎交给 AI，把时间留给家人。</p>
+        <ul class="visual-points">
+          <li><span>01</span><div><strong data-zh="三天行程，几分钟生成" data-en="A three-day trip in minutes">三天行程，几分钟生成</strong><small data-zh="规则引擎可先用，登录后解锁完整 AI" data-en="Start with the rule engine, unlock full AI after sign-in">规则引擎可先用，登录后解锁完整 AI</small></div></li>
+          <li><span>02</span><div><strong data-zh="注册即得 300 点额度" data-en="300 credits when you register">注册即得 300 点额度</strong><small data-zh="每个邀请码仅可使用一次" data-en="Each invite code works once">每个邀请码仅可使用一次</small></div></li>
+          <li><span>03</span><div><strong data-zh="长辈模式与家庭档案" data-en="Senior mode and family archive">长辈模式与家庭档案</strong><small data-zh="大字号、低干扰，行程随时回看" data-en="Larger type, fewer distractions, trips saved for later">大字号、低干扰，行程随时回看</small></div></li>
+        </ul>
+      </div>
+      <div class="visual-foot">
+        <span data-zh="杭州 · 西湖" data-en="Hangzhou · West Lake">杭州 · 西湖</span>
+        <span class="visual-foot-line" aria-hidden="true"></span>
+        <span data-zh="和爸妈孩子一起看世界" data-en="See the world with parents and kids">和爸妈孩子一起看世界</span>
+      </div>
+    </section>
+
+    <main class="auth-panel">
+      <div class="auth-topbar">
+        <a class="back-home" href="/"><span aria-hidden="true">←</span> <span data-zh="返回首页" data-en="Back home">返回首页</span></a>
+        <button class="lang-toggle" id="langToggle" type="button" aria-label="切换语言">EN</button>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-heading">
+          <span class="auth-kicker" data-zh="家游汇账户" data-en="Family Trip Hub account">家游汇账户</span>
+          <h2 id="authTitle" data-zh="欢迎回来" data-en="Welcome back">欢迎回来</h2>
+          <p id="authSubtitle" data-zh="登录后继续你的家庭行程，额度与档案会跟着账户走。" data-en="Sign in to continue your family trips. Credits and archives follow your account.">登录后继续你的家庭行程，额度与档案会跟着账户走。</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+          <button class="auth-tab active" id="tabLogin" type="button" role="tab" aria-selected="true" aria-controls="loginForm" data-zh="登录" data-en="Sign in">登录</button>
+          <button class="auth-tab" id="tabRegister" type="button" role="tab" aria-selected="false" aria-controls="registerForm" data-zh="注册" data-en="Register">注册</button>
+        </div>
+
+        <form class="auth-form" id="loginForm" novalidate>
+          <label class="field">
+            <span class="field-label" data-zh="用户名" data-en="Username">用户名</span>
+            <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="24" placeholder="例如：xiaoming" data-zh-placeholder="例如：xiaoming" data-en-placeholder="e.g. xiaoming" />
+          </label>
+          <label class="field">
+            <span class="field-label" data-zh="密码" data-en="Password">密码</span>
+            <span class="password-wrap">
+              <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="128" placeholder="至少 8 位" data-zh-placeholder="至少 8 位" data-en-placeholder="At least 8 characters" />
+              <button class="password-toggle" type="button" data-toggle-password="loginPassword" aria-label="显示密码">显示</button>
+            </span>
+          </label>
+          <p class="form-error" id="loginError" role="alert" hidden></p>
+          <button class="auth-submit" id="loginSubmit" type="submit"><span data-zh="登录" data-en="Sign in">登录</span><span aria-hidden="true">→</span></button>
+          <p class="auth-switch"><span data-zh="还没有账户？" data-en="New here?">还没有账户？</span><button type="button" data-switch="register" data-zh="用邀请码注册" data-en="Register with an invite code">用邀请码注册</button></p>
+        </form>
+
+        <form class="auth-form" id="registerForm" novalidate hidden>
+          <label class="field">
+            <span class="field-label" data-zh="邀请码" data-en="Invite code">邀请码</span>
+            <input id="registerInvite" name="inviteCode" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="JYH-XXXX-XXXX-XXXX-XXXX" />
+            <small class="field-hint" data-zh="国赛体验码，一次性使用，注册后到账 300 点。" data-en="One-time competition code. 300 credits after registration.">国赛体验码，一次性使用，注册后到账 300 点。</small>
+          </label>
+          <label class="field">
+            <span class="field-label" data-zh="用户名" data-en="Username">用户名</span>
+            <input id="registerUsername" name="username" type="text" autocomplete="username" maxlength="24" placeholder="3-24 位中文、字母、数字" data-zh-placeholder="3-24 位中文、字母、数字" data-en-placeholder="3-24 letters, numbers or Chinese characters" />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label" data-zh="密码" data-en="Password">密码</span>
+              <span class="password-wrap">
+                <input id="registerPassword" name="password" type="password" autocomplete="new-password" maxlength="128" placeholder="至少 8 位" data-zh-placeholder="至少 8 位" data-en-placeholder="At least 8 characters" />
+                <button class="password-toggle" type="button" data-toggle-password="registerPassword" aria-label="显示密码">显示</button>
+              </span>
+            </label>
+            <label class="field">
+              <span class="field-label" data-zh="确认密码" data-en="Confirm">确认密码</span>
+              <input id="registerConfirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" placeholder="再输入一次" data-zh-placeholder="再输入一次" data-en-placeholder="Repeat password" />
+            </label>
+          </div>
+          <p class="form-error" id="registerError" role="alert" hidden></p>
+          <button class="auth-submit" id="registerSubmit" type="submit"><span data-zh="创建账户，领取 300 点" data-en="Create account · 300 credits">创建账户，领取 300 点</span><span aria-hidden="true">→</span></button>
+          <p class="auth-switch"><span data-zh="已有账户？" data-en="Already registered?">已有账户？</span><button type="button" data-switch="login" data-zh="直接登录" data-en="Sign in">直接登录</button></p>
+        </form>
+
+        <div class="auth-trust">
+          <span aria-hidden="true">🔒</span>
+          <span data-zh="密码使用 scrypt 加盐哈希保存；登录态为 HttpOnly Cookie，不把密码写入浏览器。" data-en="Passwords are salted and hashed with scrypt; sessions use HttpOnly cookies. Passwords are never stored in the browser.">密码使用 scrypt 加盐哈希保存；登录态为 HttpOnly Cookie，不把密码写入浏览器。</span>
+        </div>
+      </div>
+
+      <p class="auth-footnote" data-zh="不登录也可以浏览目的地、使用规则引擎规划和保存本机档案。" data-en="You can browse destinations, use the rule engine, and keep local archives without signing in.">不登录也可以浏览目的地、使用规则引擎规划和保存本机档案。</p>
+    </main>
+  </div>
+  <script src="/js/login.js?v=20261203login1"></script>
+</body>
+</html>
