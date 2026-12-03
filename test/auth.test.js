@@ -8,6 +8,7 @@ const net = require('node:net');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
+const TMP_DIR = path.join(ROOT, 'tmp');
 const USERS_FILE = path.join(ROOT, 'tmp', 'auth-users-test.json');
 const CREDIT_FILE = path.join(ROOT, 'tmp', 'auth-credits-test.json');
 const REGISTRY_FILE = path.join(ROOT, 'tmp', 'auth-invite-registry-test.json');
@@ -58,6 +59,7 @@ async function post(pathname, body, headers = {}) {
 }
 
 test.before(async () => {
+  fs.mkdirSync(TMP_DIR, { recursive: true });
   for (const file of [USERS_FILE, CREDIT_FILE, REGISTRY_FILE, STATE_FILE]) {
     try { fs.unlinkSync(file); } catch { /* ignore */ }
   }
