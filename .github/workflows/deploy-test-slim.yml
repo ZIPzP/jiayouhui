@@ -1,0 +1,81 @@
+name: Deploy test slim (diagnostic)
+# 仅用于诊断 3001 环境：只传输自 5e43332 以来变化的文件，避免 74MB 全量包上传卡住。
+# 验证完成后删除本文件，不合并到 main。
+
+on:
+  push:
+    branches: [ dev-test-slim ]
+
+concurrency:
+  group: deploy-test-slim
+  cancel-in-progress: true
+
+env:
+  RELEASE_FILE: jiayouhui-slim-${{ github.sha }}.tar.gz
+  REMOTE_UPLOAD_DIR: /tmp/jiayouhui-upload-test/slim-${{ github.sha }}
+
+jobs:
+  deploy:
+    name: 上传精简包并部署 3001
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 构建精简包
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          FILES=$(git diff --name-only --diff-filter=d 5e43332..HEAD)
+          echo "$FILES"
+          git archive --format=tar.gz -o "release/$RELEASE_FILE" HEAD $FILES
+          ls -lh "release/$RELEASE_FILE"
+
+      - name: 上传部署包
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: admin
+          key: ${{ secrets.SSH_KEY }}
+          source: release/${{ env.RELEASE_FILE }}
+          target: ${{ env.REMOTE_UPLOAD_DIR }}
+
+      - name: SSH 部署测试环境
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: admin
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            export PATH=$PATH:/usr/local/bin:/usr/bin
+            TEST_DIR=/opt/jiayouhui-test
+            REMOTE_DIR='${{ env.REMOTE_UPLOAD_DIR }}'
+            RELEASE_FILE='${{ env.RELEASE_FILE }}'
+            RUNNER_DIR="/tmp/jiayouhui-slim-${{ github.run_id }}"
+            ARCHIVE=$(find "$REMOTE_DIR" -name "$RELEASE_FILE" -type f -print -quit)
+            test -n "$ARCHIVE"
+            sudo mkdir -p "$TEST_DIR"
+            sudo chown "$USER":"$USER" "$TEST_DIR"
+            if [ -f /opt/jiayouhui/config.local.json ] && [ ! -f "$TEST_DIR/config.local.json" ]; then
+              sudo cp /opt/jiayouhui/config.local.json "$TEST_DIR/config.local.json"
+              sudo chown "$USER":"$USER" "$TEST_DIR/config.local.json"
+              chmod 600 "$TEST_DIR/config.local.json"
+            fi
+            sudo rm -rf "$RUNNER_DIR"
+            sudo mkdir -p "$RUNNER_DIR"
+            sudo tar -xzf "$ARCHIVE" -C "$RUNNER_DIR" deploy/release.sh
+            sudo env \
+              DEPLOY_SUDO=sudo \
+              DEPLOY_REVISION='${{ github.sha }}' \
+              DEPLOY_BACKUP_ROOT=/opt/jiayouhui-deploy-backups \
+              DEPLOY_RESTART_COMMAND='pm2 restart jiayouhui-test --update-env || pm2 start ecosystem.test.config.js' \
+              BASE_URL=http://127.0.0.1:3001 \
+              bash "$RUNNER_DIR/deploy/release.sh" \
+                "$ARCHIVE" "$TEST_DIR" jiayouhui-test
+            pm2 save
+            sudo rm -rf "$RUNNER_DIR" "$REMOTE_DIR"
+            echo "测试环境精简部署成功"
