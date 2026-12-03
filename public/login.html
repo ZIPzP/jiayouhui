@@ -6,7 +6,7 @@
   <title>登录 · 家游汇</title>
   <meta name="description" content="登录家游汇，领取 300 点 AI 行程额度，和家人一起规划下一次出发。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>" />
-  <link rel="stylesheet" href="/css/login.css?v=20261203login1" />
+  <link rel="stylesheet" href="/css/login.css?v=20261204clean1" />
 </head>
 <body>
   <div class="auth-page">
@@ -47,7 +47,6 @@
         <div class="auth-heading">
           <span class="auth-kicker" data-zh="家游汇账户" data-en="Family Trip Hub account">家游汇账户</span>
           <h2 id="authTitle" data-zh="欢迎回来" data-en="Welcome back">欢迎回来</h2>
-          <p id="authSubtitle" data-zh="登录后继续你的家庭行程，额度与档案会跟着账户走。" data-en="Sign in to continue your family trips. Credits and archives follow your account.">登录后继续你的家庭行程，额度与档案会跟着账户走。</p>
         </div>
 
         <div class="auth-tabs" role="tablist" aria-label="登录或注册">
@@ -76,7 +75,6 @@
           <label class="field">
             <span class="field-label" data-zh="邀请码" data-en="Invite code">邀请码</span>
             <input id="registerInvite" name="inviteCode" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="JYH-XXXX-XXXX-XXXX-XXXX" />
-            <small class="field-hint" data-zh="国赛体验码，一次性使用，注册后到账 300 点。" data-en="One-time competition code. 300 credits after registration.">国赛体验码，一次性使用，注册后到账 300 点。</small>
           </label>
           <label class="field">
             <span class="field-label" data-zh="用户名" data-en="Username">用户名</span>
@@ -100,13 +98,7 @@
           <p class="auth-switch"><span data-zh="已有账户？" data-en="Already registered?">已有账户？</span><button type="button" data-switch="login" data-zh="直接登录" data-en="Sign in">直接登录</button></p>
         </form>
 
-        <div class="auth-trust">
-          <span aria-hidden="true">🔒</span>
-          <span data-zh="密码使用 scrypt 加盐哈希保存；登录态为 HttpOnly Cookie，不把密码写入浏览器。" data-en="Passwords are salted and hashed with scrypt; sessions use HttpOnly cookies. Passwords are never stored in the browser.">密码使用 scrypt 加盐哈希保存；登录态为 HttpOnly Cookie，不把密码写入浏览器。</span>
-        </div>
       </div>
-
-      <p class="auth-footnote" data-zh="不登录也可以浏览目的地、使用规则引擎规划和保存本机档案。" data-en="You can browse destinations, use the rule engine, and keep local archives without signing in.">不登录也可以浏览目的地、使用规则引擎规划和保存本机档案。</p>
     </main>
   </div>
   <script src="/js/login.js?v=20261203login1"></script>

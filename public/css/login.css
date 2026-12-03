@@ -187,7 +187,6 @@ a { color: inherit; }
   box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.12);
 }
 .field input::placeholder { color: #a4aea9; }
-.field-hint { display: block; margin-top: 7px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
 .password-wrap { position: relative; display: block; }
 .password-wrap input { padding-right: 62px; }
 .password-toggle {
@@ -220,13 +219,6 @@ a { color: inherit; }
   border: 0; background: transparent; padding: 2px; color: var(--teal-700);
   font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
 }
-.auth-trust {
-  margin-top: 24px; padding-top: 18px; border-top: 1px dashed var(--line);
-  display: flex; gap: 9px; align-items: flex-start;
-  font-size: 11px; line-height: 1.65; color: #7d8a85;
-}
-.auth-trust span:first-child { flex: 0 0 auto; }
-.auth-footnote { max-width: 440px; margin: 18px 0 0; text-align: center; font-size: 11.5px; line-height: 1.7; color: #8b9792; }
 
 /* 提交中的小旋转 */
 .auth-submit.loading span:last-child { animation: spin 0.8s linear infinite; }
