@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          FILES=$(git diff --name-only --diff-filter=d 5e43332..HEAD)
+          FILES=$(git -c core.quotepath=false diff --name-only --diff-filter=d 5e43332..HEAD | grep -Ev '^(docs/|test/|\.github/)' || true)
           echo "$FILES"
           git archive --format=tar.gz -o "release/$RELEASE_FILE" HEAD $FILES
           ls -lh "release/$RELEASE_FILE"
