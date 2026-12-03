@@ -79,3 +79,22 @@ jobs:
             pm2 save
             sudo rm -rf "$RUNNER_DIR" "$REMOTE_DIR"
             echo "测试环境精简部署成功"
+
+      - name: 启用测试 Nginx 8080 入口
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: admin
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            sudo cp /opt/jiayouhui-test/deploy/nginx-test.conf /etc/nginx/conf.d/jiayouhui-test.conf
+            sudo nginx -t
+            sudo systemctl reload nginx
+            sleep 2
+            echo "本机 3001:"
+            curl -fsS http://127.0.0.1:3001/api/health
+            echo
+            echo "本机 8080:"
+            curl -fsS http://127.0.0.1:8080/api/health
