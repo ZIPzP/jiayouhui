@@ -124,18 +124,12 @@
     $('#tabLogin').setAttribute('aria-selected', String(login));
     $('#tabRegister').setAttribute('aria-selected', String(!login));
     const title = $('#authTitle');
-    const subtitle = $('#authSubtitle');
     if (login) {
       title.dataset.zh = '欢迎回来'; title.dataset.en = 'Welcome back';
-      subtitle.dataset.zh = '登录后继续你的家庭行程，额度与档案会跟着账户走。';
-      subtitle.dataset.en = 'Sign in to continue your family trips. Credits and archives follow your account.';
     } else {
-      title.dataset.zh = '领取国赛体验额度'; title.dataset.en = 'Claim your competition credits';
-      subtitle.dataset.zh = '输入一次性邀请码，创建账户后立即到账 300 点 AI 额度。';
-      subtitle.dataset.en = 'Enter a one-time invite code. Your account receives 300 AI credits right away.';
+      title.dataset.zh = '创建账户'; title.dataset.en = 'Create account';
     }
     title.textContent = tx(title.dataset.zh, title.dataset.en);
-    subtitle.textContent = tx(subtitle.dataset.zh, subtitle.dataset.en);
     history.replaceState(null, '', login ? location.pathname + location.search : '#register');
     const first = (login ? $('#loginUsername') : $('#registerInvite'));
     if (first) setTimeout(() => first.focus(), 60);
@@ -212,6 +206,32 @@
     });
   }
 
+  function bindAmbient() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    const page = document.querySelector('.auth-page');
+    const card = document.querySelector('.auth-card');
+    if (!page || !card) return;
+    const reset = () => {
+      card.style.removeProperty('--tilt-x');
+      card.style.removeProperty('--tilt-y');
+      card.style.removeProperty('--mx');
+      card.style.removeProperty('--my');
+    };
+    page.addEventListener('pointermove', (event) => {
+      const rect = card.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      const cx = Math.max(-0.25, Math.min(1.25, x));
+      const cy = Math.max(-0.25, Math.min(1.25, y));
+      card.style.setProperty('--mx', `${(cx * 100).toFixed(1)}%`);
+      card.style.setProperty('--my', `${(cy * 100).toFixed(1)}%`);
+      card.style.setProperty('--tilt-x', `${((0.5 - cy) * 2.2).toFixed(2)}deg`);
+      card.style.setProperty('--tilt-y', `${((cx - 0.5) * 2.2).toFixed(2)}deg`);
+    });
+    page.addEventListener('pointerleave', reset);
+  }
+
   async function redirectIfSignedIn() {
     try {
       const response = await fetch('/api/auth/me', { headers: { 'x-client-id': clientId, 'x-lang': lang } });
@@ -233,6 +253,7 @@
   applyLang();
   bindTabs();
   bindForms();
+  bindAmbient();
   if (location.hash === '#register') showTab('register');
   redirectIfSignedIn();
 })();
