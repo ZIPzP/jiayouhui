@@ -132,7 +132,7 @@
     title.textContent = tx(title.dataset.zh, title.dataset.en);
     history.replaceState(null, '', login ? location.pathname + location.search : '#register');
     const first = (login ? $('#loginUsername') : $('#registerInvite'));
-    if (first) setTimeout(() => first.focus(), 60);
+    if (first && window.matchMedia('(pointer: fine)').matches) setTimeout(() => first.focus(), 60);
   }
 
   function bindTabs() {
@@ -254,6 +254,7 @@
   bindTabs();
   bindForms();
   bindAmbient();
-  if (location.hash === '#register') showTab('register');
+  const mobileDefault = window.matchMedia('(max-width: 900px)').matches && !location.hash;
+  if (location.hash === '#register' || mobileDefault) showTab('register');
   redirectIfSignedIn();
 })();
