@@ -208,7 +208,7 @@
 
   function bindAmbient() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     const page = document.querySelector('.auth-page');
     const card = document.querySelector('.auth-card');
     if (!page || !card) return;
@@ -226,8 +226,8 @@
       const cy = Math.max(-0.25, Math.min(1.25, y));
       card.style.setProperty('--mx', `${(cx * 100).toFixed(1)}%`);
       card.style.setProperty('--my', `${(cy * 100).toFixed(1)}%`);
-      card.style.setProperty('--tilt-x', `${((0.5 - cy) * 2.2).toFixed(2)}deg`);
-      card.style.setProperty('--tilt-y', `${((cx - 0.5) * 2.2).toFixed(2)}deg`);
+      card.style.setProperty('--tilt-x', `${((0.5 - cy) * 3.0).toFixed(2)}deg`);
+      card.style.setProperty('--tilt-y', `${((cx - 0.5) * 3.0).toFixed(2)}deg`);
     });
     page.addEventListener('pointerleave', reset);
   }

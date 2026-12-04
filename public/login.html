@@ -6,44 +6,26 @@
   <title>登录 · 家游汇</title>
   <meta name="description" content="登录家游汇，领取 300 点 AI 行程额度，和家人一起规划下一次出发。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>" />
-  <link rel="stylesheet" href="/css/login.css?v=20261204glass1" />
+  <link rel="stylesheet" href="/css/login.css?v=20261204particles4" />
 </head>
 <body>
   <div class="auth-page">
-    <div class="auth-ambient" aria-hidden="true"><span></span><span></span><span></span></div>
-    <section class="auth-visual" aria-label="家游汇品牌介绍">
-      <div class="visual-photo" aria-hidden="true"></div>
-      <div class="visual-shade" aria-hidden="true"></div>
-      <div class="visual-top">
-        <a class="auth-brand" href="/">
-          <span class="brand-mark">🏡</span>
-          <span class="brand-text">家游汇<small>Family Trip Hub</small></span>
-        </a>
-        <span class="visual-badge" data-zh="为全家而设计" data-en="Made for the whole family">为全家而设计</span>
-      </div>
-      <div class="visual-copy">
-        <p class="visual-eyebrow" data-zh="AI 家庭旅行助手" data-en="AI family travel planner">AI 家庭旅行助手</p>
-        <h1 data-zh="把每一次出发，变成全家的共同记忆。" data-en="Turn every departure into a memory the whole family keeps.">把每一次出发，变成全家的共同记忆。</h1>
-        <p class="visual-lead" data-zh="按老人和孩子的节奏规划路线，查实时高铁、生成每日安排，把琐碎交给 AI，把时间留给家人。" data-en="Routes paced for parents and kids, live train times, and day-by-day plans. Let AI handle the details and keep the time for family.">按老人和孩子的节奏规划路线，查实时高铁、生成每日安排，把琐碎交给 AI，把时间留给家人。</p>
-        <ul class="visual-points">
-          <li><span>01</span><div><strong data-zh="三天行程，几分钟生成" data-en="A three-day trip in minutes">三天行程，几分钟生成</strong><small data-zh="规则引擎可先用，登录后解锁完整 AI" data-en="Start with the rule engine, unlock full AI after sign-in">规则引擎可先用，登录后解锁完整 AI</small></div></li>
-          <li><span>02</span><div><strong data-zh="注册即得 300 点额度" data-en="300 credits when you register">注册即得 300 点额度</strong><small data-zh="每个邀请码仅可使用一次" data-en="Each invite code works once">每个邀请码仅可使用一次</small></div></li>
-          <li><span>03</span><div><strong data-zh="长辈模式与家庭档案" data-en="Senior mode and family archive">长辈模式与家庭档案</strong><small data-zh="大字号、低干扰，行程随时回看" data-en="Larger type, fewer distractions, trips saved for later">大字号、低干扰，行程随时回看</small></div></li>
-        </ul>
-      </div>
-      <div class="visual-foot">
-        <span data-zh="杭州 · 西湖" data-en="Hangzhou · West Lake">杭州 · 西湖</span>
-        <span class="visual-foot-line" aria-hidden="true"></span>
-        <span data-zh="和爸妈孩子一起看世界" data-en="See the world with parents and kids">和爸妈孩子一起看世界</span>
-      </div>
-    </section>
+    <canvas class="auth-particles" id="authParticles" aria-hidden="true"></canvas>
+    <div class="auth-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="auth-grain" aria-hidden="true"></div>
 
-    <main class="auth-panel">
-      <div class="auth-topbar">
-        <a class="back-home" href="/"><span aria-hidden="true">←</span> <span data-zh="返回首页" data-en="Back home">返回首页</span></a>
+    <header class="auth-topbar">
+      <a class="auth-brand" href="/">
+        <span class="brand-mark">🏡</span>
+        <span class="brand-text">家游汇<small>Family Trip Hub</small></span>
+      </a>
+      <div class="auth-topbar-actions">
+        <a class="back-home" href="/"><span aria-hidden="true">←</span> <span class="back-label" data-zh="返回首页" data-en="Back home">返回首页</span></a>
         <button class="lang-toggle" id="langToggle" type="button" aria-label="切换语言">EN</button>
       </div>
+    </header>
 
+    <main class="auth-stage">
       <div class="auth-card">
         <div class="auth-heading">
           <span class="auth-kicker" data-zh="家游汇账户" data-en="Family Trip Hub account">家游汇账户</span>
@@ -102,6 +84,7 @@
       </div>
     </main>
   </div>
-  <script src="/js/login.js?v=20261204glass1"></script>
+  <script src="/js/login-particles.js?v=20261204particles4"></script>
+  <script src="/js/login.js?v=20261204particles4"></script>
 </body>
 </html>
