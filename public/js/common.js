@@ -640,6 +640,27 @@
       link.href = '/profile.html';
       link.title = '我的账户：' + user.username;
     });
+    if (!user) {
+      const actions = document.querySelector('.nav-actions');
+      if (actions && !actions.querySelector('.nav-login-link')) {
+        const link = document.createElement('a');
+        link.className = 'btn btn-ghost nav-login-link';
+        link.href = '/login.html';
+        link.textContent = '登录';
+        const profileLink = actions.querySelector('.nav-profile-link');
+        actions.insertBefore(link, profileLink || actions.querySelector('.btn-start-desktop') || null);
+      }
+      const links = document.getElementById('navLinks');
+      if (links && !links.querySelector('.nav-login-link')) {
+        const link = document.createElement('a');
+        link.className = 'nav-login-link';
+        link.href = '/login.html';
+        link.textContent = '登录';
+        links.appendChild(link);
+      }
+    } else {
+      $$('.nav-login-link').forEach((link) => link.remove());
+    }
     if (user) {
       const actions = document.querySelector('.nav-actions');
       if (actions && !actions.querySelector('.nav-account-link')) {
@@ -1259,6 +1280,12 @@
 
   window.__jyhImgFallback = imgFallback;
   window.app = { state, api, esc, toast, $, $$, imgFallback, setBg, updateAiHints, pollJob, normCity, findCityInList, cityAutocomplete, saveAsImage, saveAsImageParts, saveAsWord, aiPayload, resolveCity, cityKey, loadTripHistory, recordTrip, clearTripHistory, refreshAccount, setAccountUI };
+
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || state.account) return;
+    if (location.pathname === '/login.html') return;
+    location.replace('/login.html?gate=1');
+  });
 
   document.addEventListener('DOMContentLoaded', init);
 })();

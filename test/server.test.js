@@ -291,7 +291,7 @@ test('任务结果落盘：服务重启后仍能取回（部署重启不丢已�
 });
 
 test('静态页面与安全响应头', async () => {
-  const r = await fetch(BASE + '/', { headers: { cookie: 'jyh_guest=1' } });
+  const r = await fetch(BASE + '/', { headers: { cookie: 'jyh_guest=2', referer: BASE + '/login.html' } });
   assert.equal(r.status, 200);
   assert.ok(r.headers.get('content-security-policy'), '缺少 CSP');
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
@@ -310,7 +310,7 @@ test('恢复摘要对预算字段转义且 plan.js 缓存版本已更新', async
 });
 
 test('定价页展示与单次成本一致的额度和套餐', async () => {
-  const r = await fetch(BASE + '/profile.html', { headers: { cookie: 'jyh_guest=1' } });
+  const r = await fetch(BASE + '/profile.html', { headers: { cookie: 'jyh_guest=2', referer: BASE + '/login.html' } });
   assert.equal(r.status, 200);
   const html = await r.text();
   assert.match(html, /新用户先获得 15 点体验额度/);

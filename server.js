@@ -48,9 +48,18 @@ const GATED_PAGES = new Set([
 ]);
 const AUTH_GATE_ON = process.env.AUTH_GATE !== '0';
 
+function hasGuestPass(req) {
+  if (!/(?:^|;\s*)jyh_guest=2(?:;|$)/.test(String(req.headers.cookie || ''))) return false;
+  // 只允许站内跳转进入访客体验；直接输入网址/书签/会话恢复时没有同源 Referer，重新要求登录。
+  try {
+    const ref = new URL(String(req.headers.referer || ''));
+    return ref.host === req.headers.host;
+  } catch { return false; }
+}
+
 function shouldGatePage(req, pathname) {
   if (!AUTH_GATE_ON || req.method !== 'GET' || !GATED_PAGES.has(pathname)) return false;
-  if (/(?:^|;\s*)jyh_guest=1(?:;|$)/.test(String(req.headers.cookie || ''))) return false;
+  if (hasGuestPass(req)) return false;
   try { return !accounts.fromRequest(req); } catch { return true; }
 }
 

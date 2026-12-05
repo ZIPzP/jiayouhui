@@ -116,9 +116,14 @@ test('未登录页面先跳登录页，访客 Cookie 可继续浏览', async () 
   assert.equal(blocked.status, 302);
   assert.match(blocked.headers.get('location') || '', /^\/login\.html/);
 
-  const guest = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=1' } });
+  const guest = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=2', referer: base + '/login.html' } });
   assert.equal(guest.status, 200);
   assert.match(await guest.text(), /家游汇/);
+
+  const legacy = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=1', referer: base + '/login.html' } });
+  assert.equal(legacy.status, 302);
+  const direct = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=2' } });
+  assert.equal(direct.status, 302);
 });
 
 test('注册校验邀请码，成功后账户正好 300 点并写入会话', async () => {

@@ -54,8 +54,8 @@
   }
 
   function setGuestFlag() {
-    document.cookie = 'jyh_guest=1; Path=/; SameSite=Lax';
-    try { sessionStorage.setItem('jyh_guest', '1'); } catch { /* ignore */ }
+    document.cookie = 'jyh_guest=2; Path=/; SameSite=Lax';
+    try { sessionStorage.setItem('jyh_guest', '2'); } catch { /* ignore */ }
   }
 
   function resetGuestWorkspace() {
