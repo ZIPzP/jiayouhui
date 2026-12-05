@@ -23,7 +23,7 @@ echo "SSE events and RAG citations verified"
 
 echo "== static pages =="
 for path in / /destinations.html /plan.html /packing.html /draw.html /about.html /profile.html; do
-  code="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL$path")"
+  code="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Cookie: jyh_guest=1' "$BASE_URL$path")"
   test "$code" = "200"
   echo "$path $code"
 done
