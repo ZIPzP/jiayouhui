@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0D9488" />
-  <link rel="stylesheet" href="/css/login.css?v=20261205brand1" />
+  <link rel="stylesheet" href="/css/login.css?v=20261205particles5" />
 </head>
 <body>
   <div class="auth-page">
@@ -24,7 +24,7 @@
         <span class="brand-text">家游汇<small>Family Trip Hub</small></span>
       </a>
       <div class="auth-topbar-actions">
-        <a class="back-home" href="/"><span aria-hidden="true">←</span> <span class="back-label" data-zh="返回首页" data-en="Back home">返回首页</span></a>
+        <button class="back-home" id="tryNowBtn" type="button"><span aria-hidden="true">←</span> <span class="back-label" data-zh="立即体验" data-en="Try it now">立即体验</span></button>
         <button class="lang-toggle" id="langToggle" type="button" aria-label="切换语言">EN</button>
       </div>
     </header>
@@ -61,7 +61,7 @@
         <form class="auth-form" id="registerForm" novalidate hidden>
           <label class="field">
             <span class="field-label" data-zh="邀请码" data-en="Invite code">邀请码</span>
-            <input id="registerInvite" name="inviteCode" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="JYH-XXXX-XXXX-XXXX-XXXX" />
+            <input id="registerInvite" name="inviteCode" type="text" autocomplete="off" spellcheck="false" maxlength="8" placeholder="JYH00001" data-zh-placeholder="例如：JYH00001" data-en-placeholder="e.g. JYH00001" />
           </label>
           <label class="field">
             <span class="field-label" data-zh="用户名" data-en="Username">用户名</span>
@@ -87,8 +87,23 @@
 
       </div>
     </main>
+
+    <div class="auth-modal-backdrop" id="tryNowModal" hidden>
+      <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="tryNowTitle">
+        <button class="auth-modal-close" id="tryNowClose" type="button" aria-label="关闭">×</button>
+        <h3 id="tryNowTitle" data-zh="先体验一下" data-en="Take a quick look first">先体验一下</h3>
+        <p data-zh="当前内置 AI 规划引擎可能会有稍大的行程误差。如需更稳定的体验，请联系客服 QQ：669662419 获取邀请码，或在 AI 设置里填写自己的 API Key。"
+           data-en="The built-in AI planner may have a larger itinerary error. For a more reliable experience, contact support at QQ 669662419 for an invite code, or add your own API key in AI settings.">当前内置 AI 规划引擎可能会有稍大的行程误差。如需更稳定的体验，请联系客服 QQ：669662419 获取邀请码，或在 AI 设置里填写自己的 API Key。</p>
+        <p class="auth-modal-privacy" data-zh="本站不会保存你的个人隐私，且已完成备案。"
+           data-en="Your privacy is protected, and this site is registered.">本站不会保存你的个人隐私，且已完成备案。</p>
+        <div class="auth-modal-actions">
+          <button class="auth-modal-secondary" id="tryNowRegister" type="button" data-zh="用邀请码注册" data-en="Register with a code">用邀请码注册</button>
+          <button class="auth-modal-primary" id="tryNowContinue" type="button" data-zh="继续体验" data-en="Continue">继续体验</button>
+        </div>
+      </div>
+    </div>
   </div>
-  <script src="/js/login-particles.js?v=20261204particles4"></script>
-  <script src="/js/login.js?v=20261204particles4"></script>
+  <script src="/js/login-particles.js?v=20261205particles5"></script>
+  <script src="/js/login.js?v=20261205particles5"></script>
 </body>
 </html>

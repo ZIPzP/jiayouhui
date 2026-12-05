@@ -179,6 +179,8 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .lang-toggle { width: 44px; padding: 0; font-size: 11px; letter-spacing: 0.08em; }
 
+button.back-home { font-family: inherit; line-height: 1; }
+
 /* ---------- stage & card ---------- */
 .auth-stage {
   position: relative;
@@ -441,8 +443,8 @@ button { -webkit-tap-highlight-color: transparent; }
   .brand-mark { width: 34px; height: 34px; border-radius: 50%; }
   .brand-text { font-size: 16px; }
   .brand-text small { font-size: 8px; }
-  .back-home { width: 38px; padding: 0; }
-  .back-label { display: none; }
+  .back-home { width: auto; padding: 0 11px; font-size: 11px; }
+  .back-label { display: inline; }
   .auth-stage { padding: 4px 12px 30px; }
   .auth-card { margin-top: 8px; padding: 26px 20px 22px; border-radius: 21px; }
   .auth-heading h2 { font-size: 28px; }
@@ -458,4 +460,70 @@ button { -webkit-tap-highlight-color: transparent; }
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- 立即体验提示 ---------- */
+.auth-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(2, 12, 11, 0.62);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+}
+.auth-modal-backdrop[hidden] { display: none; }
+.auth-modal {
+  position: relative;
+  width: min(442px, 100%);
+  padding: 30px 30px 26px;
+  border-radius: 24px;
+  background: #fffdf8;
+  color: #132320;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.38);
+  animation: modalIn 0.28s ease both;
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.auth-modal h3 { margin: 0 0 12px; font-size: 23px; letter-spacing: -0.02em; }
+.auth-modal p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.8; color: #4a5a55; }
+.auth-modal .auth-modal-privacy { color: #0f766e; font-weight: 600; }
+.auth-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.auth-modal-primary,
+.auth-modal-secondary {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.auth-modal-primary { border: 0; background: #0f766e; color: #fff; }
+.auth-modal-primary:hover { background: #0d6b63; transform: translateY(-1px); }
+.auth-modal-secondary { border: 1px solid rgba(15, 118, 110, 0.24); background: #fff; color: #0f766e; }
+.auth-modal-secondary:hover { background: #f2fbf8; }
+.auth-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 118, 110, 0.08);
+  color: #0f766e;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .auth-modal { padding: 26px 22px 22px; border-radius: 20px; }
+  .auth-modal-actions { flex-direction: column-reverse; }
+  .auth-modal-primary, .auth-modal-secondary { width: 100%; }
 }

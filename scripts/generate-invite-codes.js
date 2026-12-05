@@ -13,7 +13,6 @@ const path = require('path');
 const invite = require('../lib/invite-codes');
 
 const ROOT = path.join(__dirname, '..');
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function arg(name, fallback) {
   const index = process.argv.indexOf('--' + name);
@@ -23,9 +22,8 @@ function hasFlag(name) {
   return process.argv.includes('--' + name);
 }
 function randomCode() {
-  const bytes = crypto.randomBytes(16);
-  const chars = [...bytes].map((byte) => ALPHABET[byte % ALPHABET.length]);
-  return 'JYH-' + [0, 4, 8, 12].map((start) => chars.slice(start, start + 4).join('')).join('-');
+  // 8 位短码：JYH + 5 位数字（如 JYH07026）。1e5 的码空间配合注册限流使用。
+  return 'JYH' + String(crypto.randomInt(0, 100000)).padStart(5, '0');
 }
 function writeAtomic(file, content, mode) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -15,8 +15,8 @@ const REGISTRY_FILE = path.join(ROOT, 'tmp', 'auth-invite-registry-test.json');
 const STATE_FILE = path.join(ROOT, 'tmp', 'auth-invite-state-test.json');
 const SECRET = 'auth-test-secret-0123456789abcdef0123456789abcdef';
 
-const CODE_ONE = 'JYH-ABCD-EFGH-JKLM-NPQR';
-const CODE_TWO = 'JYH-BCDE-FGHJ-KLMN-PQRS';
+const CODE_ONE = 'JYH00001';
+const CODE_TWO = 'JYH00002';
 const CLIENT = 'client_auth_test_1234567890';
 
 function hash(code) {
@@ -111,9 +111,19 @@ test('未登录时 /api/auth/me 返回空用户', async () => {
   assert.equal(body.aiToken, null);
 });
 
+test('未登录页面先跳登录页，访客 Cookie 可继续浏览', async () => {
+  const blocked = await fetch(base + '/', { redirect: 'manual' });
+  assert.equal(blocked.status, 302);
+  assert.match(blocked.headers.get('location') || '', /^\/login\.html/);
+
+  const guest = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=1' } });
+  assert.equal(guest.status, 200);
+  assert.match(await guest.text(), /家游汇/);
+});
+
 test('注册校验邀请码，成功后账户正好 300 点并写入会话', async () => {
   const bad = await post('/api/auth/register', {
-    inviteCode: 'JYH-XXXX-XXXX-XXXX-XXXX', username: '家庭测试员', password: 'family-pass-1', clientId: CLIENT
+    inviteCode: 'JYH99999', username: '家庭测试员', password: 'family-pass-1', clientId: CLIENT
   });
   assert.equal(bad.status, 400);
 

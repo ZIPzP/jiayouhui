@@ -40,6 +40,20 @@ const MIME = {
   '.woff2': 'font/woff2'
 };
 
+/* 首次访问先到登录页：未登录且未选择“立即体验”的访客，页面请求统一 302。
+   AUTH_GATE=0 仅用于需要在无 Cookie 下直取页面的自动化测试。 */
+const GATED_PAGES = new Set([
+  '/', '/index.html', '/destinations.html', '/plan.html', '/packing.html',
+  '/draw.html', '/draw-mobile.html', '/hot.html', '/about.html', '/profile.html'
+]);
+const AUTH_GATE_ON = process.env.AUTH_GATE !== '0';
+
+function shouldGatePage(req, pathname) {
+  if (!AUTH_GATE_ON || req.method !== 'GET' || !GATED_PAGES.has(pathname)) return false;
+  if (/(?:^|;\s*)jyh_guest=1(?:;|$)/.test(String(req.headers.cookie || ''))) return false;
+  try { return !accounts.fromRequest(req); } catch { return true; }
+}
+
 /** 同步读取并解析 JSON，失败返回 null（启动期加载数据用） */
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
@@ -1658,6 +1672,10 @@ const server = http.createServer(async (req, res) => {
         if (!res.headersSent) sendJson(res, 500, { error: MSG(reqLang(req)).serverError });
       }
     } else {
+      if (shouldGatePage(req, pathname)) {
+        res.writeHead(302, { Location: '/login.html?gate=1' });
+        return res.end();
+      }
       serveStatic(req, res, pathname);
     }
   } catch (e) {

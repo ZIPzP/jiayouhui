@@ -7,9 +7,9 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pointer = { x: 0, y: 0, active: false };
   const palette = [
-    { r: 128, g: 246, b: 224 },
-    { r: 255, g: 211, b: 153 },
-    { r: 122, g: 218, b: 255 }
+    { r: 172, g: 255, b: 238 },
+    { r: 255, g: 226, b: 168 },
+    { r: 156, g: 232, b: 255 }
   ];
 
   let width = 0;
@@ -35,7 +35,7 @@
       bvx: baseX,
       bvy: baseY,
       r: rand(0.7, 1.9),
-      alpha: rand(0.24, 0.66),
+      alpha: rand(0.3, 0.82),
       phase: rand(0, Math.PI * 2),
       color
     };
@@ -51,8 +51,8 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     isMobile = width < 720;
     const count = Math.max(
-      isMobile ? 28 : 54,
-      Math.min(isMobile ? 58 : 120, Math.round((width * height) / (isMobile ? 15000 : 13200)))
+      isMobile ? 40 : 72,
+      Math.min(isMobile ? 74 : 152, Math.round((width * height) / (isMobile ? 12000 : 10500)))
     );
     particles = Array.from({ length: count }, makeParticle);
     canvas.dataset.ready = '1';
@@ -109,7 +109,7 @@
         const distance2 = dx * dx + dy * dy;
         if (distance2 > linkDistance * linkDistance) continue;
         const distance = Math.sqrt(distance2);
-        const alpha = (1 - distance / linkDistance) * (isMobile ? 0.16 : 0.22);
+        const alpha = (1 - distance / linkDistance) * (isMobile ? 0.22 : 0.3);
         ctx.strokeStyle = `rgba(112, 236, 214, ${alpha.toFixed(3)})`;
         ctx.lineWidth = 0.55;
         ctx.beginPath();

@@ -19,8 +19,56 @@ body.packing-page::before {
   animation: none;
 }
 
+body.packing-page { background: #f7f2e7; }
+
 body.packing-page .bg-fx {
-  display: none;
+  display: block;
+  z-index: 0;
+  opacity: .95;
+}
+
+body.packing-page .bg-fx::before {
+  content: "";
+  position: absolute;
+  inset: -35%;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(13, 148, 136, .22), transparent 34%),
+    radial-gradient(circle at 78% 72%, rgba(249, 115, 22, .16), transparent 38%),
+    radial-gradient(circle at 54% 44%, rgba(20, 184, 166, .14), transparent 40%);
+  filter: blur(26px);
+  animation: packingAurora 18s ease-in-out infinite alternate;
+}
+
+@keyframes packingAurora {
+  from { transform: translate3d(-2%, -1%, 0) rotate(-4deg) scale(1); }
+  to { transform: translate3d(2%, 1%, 0) rotate(4deg) scale(1.08); }
+}
+
+body.packing-page .card {
+  background: rgba(255, 253, 248, .9);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+body.packing-page .section,
+body.packing-page .site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+body.packing-page .section-alt,
+body.packing-page #packing {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+body.packing-page .bg-fx .pdot {
+  background: rgba(20, 120, 110, .55);
+  box-shadow: 0 0 10px rgba(20, 120, 110, .3);
+}
+
+body.packing-page .bg-fx .orb {
+  opacity: .34;
 }
 
 body.packing-page ::selection {

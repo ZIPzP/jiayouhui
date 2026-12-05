@@ -350,27 +350,15 @@
   function updateAiModal() {
     const st = $('#aiServerStatus');
     const keyGroup = $('#aiKeyGroup');
-    const invGroup = $('#aiInviteGroup');
-    const invStatus = $('#aiInviteStatus');
-    const offBtn = $('#ai-unlock-off');
     if (state.aiUnlocked) {
-      if (st) { st.hidden = false; st.textContent = '✅ 已解锁服务端 AI（使用我的 Key，仅服务器持有）'; }
+      if (st) { st.hidden = false; st.textContent = '✅ 已登录，正在使用站点 AI 额度（服务端 Key，仅服务器持有）'; }
       if (keyGroup) keyGroup.hidden = true;
-      if (invGroup) invGroup.hidden = true;
-      if (invStatus) invStatus.hidden = true;
-      if (offBtn) offBtn.hidden = false;
     } else if (state.serverKey) {
-      if (st) { st.hidden = false; st.textContent = '🔒 服务端 AI 已就绪：输入邀请码解锁后用我的 Key；不输则用下方自带 Key'; }
+      if (st) { st.hidden = false; st.textContent = '🔒 登录后自动使用站点 AI；也可以填写自己的 API Key'; }
       if (keyGroup) keyGroup.hidden = false;
-      if (invGroup) invGroup.hidden = false;
-      if (invStatus) invStatus.hidden = true;
-      if (offBtn) offBtn.hidden = true;
     } else {
       if (st) st.hidden = true;
       if (keyGroup) keyGroup.hidden = false;
-      if (invGroup) invGroup.hidden = true;
-      if (invStatus) invStatus.hidden = true;
-      if (offBtn) offBtn.hidden = true;
     }
   }
   function updateAiHints() {
@@ -378,24 +366,21 @@
       ? ' · 剩余 ' + state.aiUsage.credits + ' 点'
       : '';
     const m = $('#aiModeHint');
-    if (m) m.textContent = state.aiUnlocked ? '🔒 已解锁服务端 AI（使用我的 Key）· ' + (state.ai.model || '默认模型') + usageText
-      : (state.serverKey ? '🔑 服务端 AI 需邀请码解锁；也可用下方自带 Key'
+    if (m) m.textContent = state.aiUnlocked ? '🔒 已登录，正在使用站点 AI 额度 · ' + (state.ai.model || '默认模型') + usageText
+      : (state.serverKey ? '🔑 登录后自动使用站点 AI；也可以填写自己的 API Key'
       : (state.ai.apiKey ? '🐱 当前使用浏览器本地 Key：' + (state.ai.model || '默认')
-      : '📋 演示模式（内置规则引擎）。配置 DeepSeek Key 后启用大模型。'));
+      : '📋 演示模式（内置规则引擎）。登录后可领取 300 点使用站点 AI。'));
     const ph = $('#planAiHint');
     if (ph) {
       if (state.aiUnlocked) {
-        ph.textContent = '🔒 AI 主理人已接入（服务端 Key，仅服务器持有）' + usageText;
+        ph.textContent = '🔒 AI 主理人已接入（站点额度，服务端 Key）' + usageText;
       } else if (state.serverKey) {
-        // 未解锁时不要把「演示模式」当成全部信息：评委需要知道解锁后能多看到什么，以及入口在哪
-        ph.innerHTML = '<span>📋 当前为规则引擎演示（未解锁 AI）。解锁后可看到 RAG 依据、工具调用轨迹与流式回答。</span>'
-          + '<button type="button" class="hint-link" id="planAiUnlockBtn">填入体验码</button>';
-        const unlockBtn = document.getElementById('planAiUnlockBtn');
-        if (unlockBtn) unlockBtn.addEventListener('click', openAiModal);
+        ph.innerHTML = '<span>📋 当前为规则引擎演示。登录后自动获得 300 点，可使用站点 AI；也可在 AI 设置里填写自己的 Key。</span>'
+          + '<a class="hint-link" href="/login.html">去登录</a>';
       } else if (state.ai.apiKey) {
         ph.textContent = '🐱 AI 主理人已接入（浏览器本地 Key：' + (state.ai.model || '已配置') + '）';
       } else {
-        ph.textContent = '📋 演示模式：未配置 AI Key，将使用内置规划引擎（点右上角 ⚙️ AI 设置 接入 DeepSeek）';
+        ph.textContent = '📋 演示模式：登录后可领取 300 点使用站点 AI，或在 AI 设置里填写自己的 Key';
       }
     }
     const ct = $('#chatModeTag');
@@ -426,7 +411,7 @@
   async function refreshAiStatus() {
     try {
       const h = await api('/api/health');
-      // 公网健康检查不会暴露 Key 状态；邀请码状态仍可公开查询，供用户主动解锁。
+      // 公网健康检查不会暴露 Key 状态；登录后由服务端签发带账户的令牌。
       const r = await api('/api/ai/status', { headers: { 'x-ai-token': state.ai.aiToken || '', 'x-client-id': state.clientId } });
       state.serverKey = !!h.hasServerKey || !!r.hasInvite;
       state.aiUnlocked = !!r.unlocked;
@@ -448,8 +433,7 @@
     $$('#providerPresets .chip[data-provider]').forEach((chip) => chip.classList.toggle('active', chip.dataset.provider === activeKey));
     const kh = $('#aiKeyHint');
     if (kh) kh.textContent = state.ai.apiKey ? '✅ 已保存 Key（留空保持现有，填写新 Key 可更换）' : '';
-    const iv = $('#ai-invite'); if (iv) iv.value = '';
-    // 检查当前解锁状态（服务端是否配了邀请码、本地令牌是否仍有效）
+    // 登录后服务端会签发带账户的 AI 令牌，刷新一次额度状态即可
     if (state.serverKey) {
       try {
         const r = await api('/api/ai/status', { headers: { 'x-ai-token': state.ai.aiToken || '', 'x-client-id': state.clientId } });
@@ -492,35 +476,8 @@
     if (ac) ac.addEventListener('click', closeAiModal);
     const save = $('#ai-save');
     if (save) save.addEventListener('click', saveAi);
-    const ib = $('#ai-invite-btn');
-    if (ib) ib.addEventListener('click', async () => {
-      const code = $('#ai-invite').value.trim();
-      const st = $('#aiInviteStatus');
-      if (!code) { app.toast('请输入邀请码'); return; }
-      ib.disabled = true;
-      try {
-        const r = await api('/api/ai/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, clientId: state.clientId }) });
-        state.ai.aiToken = r.aiToken;
-        state.aiUsage = r.usage || null;
-        localStorage.setItem('jyh_ai', JSON.stringify(state.ai));
-        state.aiUnlocked = true;
-        if (st) { st.hidden = true; st.textContent = ''; }
-        updateAiModal(); updateAiHints();
-        toast('✅ 已解锁服务端 AI，正在使用我的 Key');
-      } catch (e) {
-        if (st) { st.textContent = (e && e.message) || '邀请码错误'; st.hidden = false; }
-      } finally { ib.disabled = false; }
-    });
-    const uo = $('#ai-unlock-off');
-    if (uo) uo.addEventListener('click', () => {
-      state.ai.aiToken = '';
-      state.aiUsage = null;
-      localStorage.setItem('jyh_ai', JSON.stringify(state.ai));
-      state.aiUnlocked = false;
-      updateAiModal(); updateAiHints();
-      toast('已退出解锁，改用自带 Key');
-    });
     // 设置菜单
+    ensureLogoutButton();
     const closeMenu = () => { const m = $('#settingsMenu'); if (m) m.hidden = true; };
     const sb = $('#settingsBtn');
     if (sb) sb.addEventListener('click', (e) => {
@@ -532,6 +489,21 @@
     if (me) me.addEventListener('click', toggleElderly);
     const ma = $('#menuAi');
     if (ma) ma.addEventListener('click', () => { closeMenu(); openAiModal(); });
+    const lo = $('#menuLogout');
+    if (lo) lo.addEventListener('click', async () => {
+      closeMenu();
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* 仍清理本地会话 */ }
+      state.ai = Object.assign({}, state.ai, { aiToken: '' });
+      state.aiUnlocked = false;
+      state.aiUsage = null;
+      state.account = null;
+      try { localStorage.setItem('jyh_ai', JSON.stringify(state.ai)); } catch { /* ignore */ }
+      document.cookie = 'jyh_guest=; Max-Age=0; Path=/; SameSite=Lax';
+      try { sessionStorage.removeItem('jyh_guest'); } catch { /* ignore */ }
+      setAccountUI(null);
+      toast('已退出登录');
+      location.replace('/login.html');
+    });
     document.addEventListener('click', (e) => { if (!e.target.closest('.settings-wrap')) closeMenu(); });
     const presets = $('#providerPresets');
     if (presets) presets.addEventListener('click', (e) => {
@@ -563,15 +535,8 @@
             <button class="chip" data-provider="moonshot" type="button">Moonshot</button>
           </div>
           <div id="aiServerStatus" class="ai-server-status" hidden></div>
-          <div class="form-group" id="aiInviteGroup" hidden>
-            <label class="form-label" for="ai-invite">🔑 邀请码（解锁服务端 AI，用我的 Key）</label>
-            <input id="ai-invite" type="password" class="input" placeholder="输入邀请码" autocomplete="off" />
-            <button id="ai-invite-btn" class="btn btn-primary" type="button" style="margin-top:8px;width:100%">🔓 解锁服务端 AI</button>
-          </div>
-          <div id="aiInviteStatus" class="ai-server-status form-hint" hidden></div>
           <div id="aiUsageStatus" class="ai-server-status form-hint" hidden></div>
           <a id="aiRechargeLink" class="btn btn-ghost" href="/profile.html#billing" hidden style="margin:4px 0 10px;width:100%">查看额度与充值</a>
-          <button id="ai-unlock-off" class="btn btn-ghost" type="button" hidden style="margin:4px 0 10px;width:100%">退出解锁（改用自带 Key）</button>
           <div class="form-group" id="aiKeyGroup">
             <label class="form-label" for="ai-key">API Key</label>
             <input id="ai-key" type="password" class="input" placeholder="sk-..." autocomplete="off" />
@@ -609,6 +574,7 @@
         <div class="settings-menu" id="settingsMenu" hidden>
           <button id="menuElderly" type="button">👴 <span>长辈模式</span></button>
           <button id="menuAi" type="button">🐱 AI 设置</button>
+          <button id="menuLogout" type="button" hidden>退出登录</button>
           <a href="/about.html">📖 关于</a>
         </div>
       </div>
@@ -640,15 +606,6 @@
       const start = actions.querySelector('.btn-start-desktop');
       actions.insertBefore(link, start || null);
     }
-    if (actions && !document.querySelector('.nav-account-link')) {
-      const link = document.createElement('a');
-      link.className = 'btn btn-ghost nav-account-link';
-      link.href = '/login.html';
-      link.textContent = '登录';
-      link.title = '登录 / 注册';
-      const profileLink = actions.querySelector('.nav-profile-link');
-      actions.insertBefore(link, profileLink || actions.querySelector('.btn-start-desktop') || null);
-    }
     const links = document.getElementById('navLinks');
     if (links && !links.querySelector('[data-nav="profile"]')) {
       const link = document.createElement('a');
@@ -657,23 +614,54 @@
       link.textContent = '旅行档案';
       links.appendChild(link);
     }
-    if (links && !links.querySelector('.nav-account-link')) {
-      const link = document.createElement('a');
-      link.className = 'nav-account-link';
-      link.href = '/login.html';
-      link.textContent = '登录 / 注册';
-      links.appendChild(link);
-    }
   }
 
-  /** 同步会话账户：更新导航入口、AI 令牌与额度（未登录时保持旧邀请码令牌） */
+  /** 同步会话账户：登录后显示用户名入口；未登录时不显示任何“登录”按钮（由首次访问门禁负责） */
+  function ensureLogoutButton() {
+    const menu = document.getElementById('settingsMenu');
+    if (!menu || document.getElementById('menuLogout')) return;
+    const button = document.createElement('button');
+    button.id = 'menuLogout';
+    button.type = 'button';
+    button.hidden = true;
+    button.textContent = '退出登录';
+    const ai = menu.querySelector('#menuAi');
+    if (ai) ai.after(button);
+    else menu.insertBefore(button, menu.firstChild);
+  }
+
   function setAccountUI(user) {
     state.account = user || null;
+    ensureLogoutButton();
     $$('.nav-account-link').forEach((link) => {
-      link.textContent = user ? user.username : (link.closest('#navLinks') ? '登录 / 注册' : '登录');
-      link.href = user ? '/profile.html' : '/login.html';
-      link.title = user ? '我的账户：' + user.username : '登录 / 注册';
+      if (!user) { link.remove(); return; }
+      link.textContent = user.username;
+      link.href = '/profile.html';
+      link.title = '我的账户：' + user.username;
     });
+    if (user) {
+      const actions = document.querySelector('.nav-actions');
+      if (actions && !actions.querySelector('.nav-account-link')) {
+        const link = document.createElement('a');
+        link.className = 'btn btn-ghost nav-account-link';
+        link.href = '/profile.html';
+        link.textContent = user.username;
+        link.title = '我的账户：' + user.username;
+        const profileLink = actions.querySelector('.nav-profile-link');
+        actions.insertBefore(link, profileLink || actions.querySelector('.btn-start-desktop') || null);
+      }
+      const links = document.getElementById('navLinks');
+      if (links && !links.querySelector('.nav-account-link')) {
+        const link = document.createElement('a');
+        link.className = 'nav-account-link';
+        link.href = '/profile.html';
+        link.textContent = user.username;
+        link.title = '我的账户：' + user.username;
+        links.appendChild(link);
+      }
+    }
+    const logout = document.getElementById('menuLogout');
+    if (logout) logout.hidden = !user;
   }
   async function refreshAccount() {
     try {
@@ -901,17 +889,18 @@
   /* ---------- 背景漂浮粒子（动态感） ---------- */
   function makeParticles(wrap) {
     if (!wrap) return;
-    const count = window.innerWidth > 900 ? 26 : 14;
+    const packing = document.body.classList.contains('packing-page');
+    const count = window.innerWidth > 900 ? (packing ? 64 : 26) : (packing ? 32 : 14);
     const frag = document.createDocumentFragment();
     for (let i = 0; i < count; i++) {
       const p = document.createElement('span');
       p.className = 'pdot';
-      const size = (3 + Math.random() * 5).toFixed(1);
+      const size = (packing ? 4 + Math.random() * 6 : 3 + Math.random() * 5).toFixed(1);
       p.style.width = size + 'px'; p.style.height = size + 'px';
       p.style.left = (Math.random() * 100).toFixed(1) + '%';
       p.style.animationDuration = (9 + Math.random() * 14).toFixed(1) + 's';
       p.style.animationDelay = (-Math.random() * 20).toFixed(1) + 's';
-      p.style.opacity = (0.25 + Math.random() * 0.4).toFixed(2);
+      p.style.opacity = (packing ? 0.35 + Math.random() * 0.45 : 0.25 + Math.random() * 0.4).toFixed(2);
       frag.appendChild(p);
     }
     wrap.appendChild(frag);

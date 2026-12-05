@@ -41,9 +41,21 @@
     }
   }
 
-  function safeNext() {
-    const raw = new URLSearchParams(location.search).get('next') || '/profile.html';
-    return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/profile.html';
+  function safeNext(fallback = '/') {
+    const raw = new URLSearchParams(location.search).get('next') || fallback;
+    if (!raw.startsWith('/') || raw.startsWith('//')) return fallback;
+    if (raw.startsWith('/login.html')) return fallback;
+    return raw;
+  }
+
+  function clearGuestFlag() {
+    document.cookie = 'jyh_guest=; Max-Age=0; Path=/; SameSite=Lax';
+    try { sessionStorage.removeItem('jyh_guest'); } catch { /* ignore */ }
+  }
+
+  function setGuestFlag() {
+    document.cookie = 'jyh_guest=1; Path=/; SameSite=Lax';
+    try { sessionStorage.setItem('jyh_guest', '1'); } catch { /* ignore */ }
   }
 
   function storeToken(data) {
@@ -168,6 +180,7 @@
       try {
         const data = await request('/api/auth/login', { username, password, clientId });
         storeToken(data);
+        clearGuestFlag();
         location.replace(safeNext());
       } catch (error) {
         showError('loginError', error.message);
@@ -196,6 +209,7 @@
       try {
         const data = await request('/api/auth/register', { inviteCode, username, password, clientId });
         storeToken(data);
+        clearGuestFlag();
         const button = registerForm.querySelector('.auth-submit');
         if (button) button.querySelector('span[data-zh]').textContent = tx('注册成功，正在进入…', 'Registered — signing you in…');
         setTimeout(() => location.replace(safeNext()), 650);
@@ -244,6 +258,26 @@
     } catch { /* stay on the form */ }
   }
 
+  function bindTryNow() {
+    const modal = $('#tryNowModal');
+    const open = () => { if (modal) { modal.hidden = false; const btn = $('#tryNowContinue'); if (btn) btn.focus(); } };
+    const close = () => { if (modal) modal.hidden = true; };
+    $('#tryNowBtn')?.addEventListener('click', open);
+    $('#tryNowClose')?.addEventListener('click', close);
+    modal?.addEventListener('click', (event) => { if (event.target === modal) close(); });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && modal && !modal.hidden) close(); });
+    $('#tryNowContinue')?.addEventListener('click', () => {
+      setGuestFlag();
+      location.replace(safeNext('/'));
+    });
+    $('#tryNowRegister')?.addEventListener('click', () => {
+      close();
+      showTab('register');
+      const input = $('#registerInvite');
+      if (input) input.focus();
+    });
+  }
+
   $('#langToggle')?.addEventListener('click', () => {
     lang = lang === 'en' ? 'zh' : 'en';
     try { localStorage.setItem(LANG_KEY, lang); } catch { /* ignore */ }
@@ -254,6 +288,7 @@
   bindTabs();
   bindForms();
   bindAmbient();
+  bindTryNow();
   const mobileDefault = window.matchMedia('(max-width: 900px)').matches && !location.hash;
   if (location.hash === '#register' || mobileDefault) showTab('register');
   redirectIfSignedIn();
