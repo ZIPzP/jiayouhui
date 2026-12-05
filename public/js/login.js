@@ -58,6 +58,25 @@
     try { sessionStorage.setItem('jyh_guest', '1'); } catch { /* ignore */ }
   }
 
+  function resetGuestWorkspace() {
+    const keys = [
+      'jyh_plan_draft', 'jyh_plan_history_v2', 'jyh_last_plan_v2',
+      'jyh_last_pack', 'jyh_last_pack_demo', 'jyh_trip_history_v1',
+      'jyh_draw_history', 'jyh_map_poi_cache_v2'
+    ];
+    for (const key of keys) {
+      try { localStorage.removeItem(key); } catch { /* ignore */ }
+      try { sessionStorage.removeItem(key); } catch { /* ignore */ }
+    }
+    try {
+      const ai = JSON.parse(localStorage.getItem('jyh_ai') || '{}') || {};
+      if (ai.aiToken) {
+        delete ai.aiToken;
+        localStorage.setItem('jyh_ai', JSON.stringify(ai));
+      }
+    } catch { /* ignore */ }
+  }
+
   function storeToken(data) {
     if (!data || !data.aiToken) return;
     try {
@@ -267,8 +286,9 @@
     modal?.addEventListener('click', (event) => { if (event.target === modal) close(); });
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && modal && !modal.hidden) close(); });
     $('#tryNowContinue')?.addEventListener('click', () => {
+      resetGuestWorkspace();
       setGuestFlag();
-      location.replace(safeNext('/'));
+      location.replace('/');
     });
     $('#tryNowRegister')?.addEventListener('click', () => {
       close();

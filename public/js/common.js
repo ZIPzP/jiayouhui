@@ -492,6 +492,7 @@
     const lo = $('#menuLogout');
     if (lo) lo.addEventListener('click', async () => {
       closeMenu();
+      if (!state.account) { location.href = '/login.html'; return; }
       try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* 仍清理本地会话 */ }
       state.ai = Object.assign({}, state.ai, { aiToken: '' });
       state.aiUnlocked = false;
@@ -623,8 +624,8 @@
     const button = document.createElement('button');
     button.id = 'menuLogout';
     button.type = 'button';
-    button.hidden = true;
-    button.textContent = '退出登录';
+    button.hidden = false;
+    button.textContent = '登录';
     const ai = menu.querySelector('#menuAi');
     if (ai) ai.after(button);
     else menu.insertBefore(button, menu.firstChild);
@@ -661,7 +662,10 @@
       }
     }
     const logout = document.getElementById('menuLogout');
-    if (logout) logout.hidden = !user;
+    if (logout) {
+      logout.hidden = false;
+      logout.textContent = user ? '退出登录' : '登录';
+    }
   }
   async function refreshAccount() {
     try {
