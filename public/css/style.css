@@ -664,7 +664,8 @@ html.elderly .ai-feedback { padding: 22px 24px; font-size: 1.05rem; }
 .nav-actions { margin-left: auto; }
 .nav-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: min(290px, 82vw); background: #fff; z-index: 90; box-shadow: var(--shadow-lg); padding: 0 0 20px; transform: translateX(-105%); transition: transform .38s cubic-bezier(.22,.61,.36,1); overflow-y: auto; }
 .nav-drawer.open { transform: translateX(0); }
-.nav-drawer-head { padding: 20px 20px 14px; font-size: 1.2rem; font-weight: 800; color: var(--primary); border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.nav-drawer-head { padding: 20px 20px 14px; font-size: 1.2rem; font-weight: 800; color: var(--primary); border-bottom: 1px solid var(--line); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.nav-drawer-head img { width: 22px; height: 22px; display: block; border-radius: 50%; flex: none; }
 .nav-drawer .nav-links { display: flex; flex-direction: column; gap: 4px; }
 .nav-drawer .nav-links a { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 12px; color: var(--ink-soft); font-weight: 600; font-size: 1.05rem; }
 .nav-drawer .nav-links a:hover { background: var(--primary-light); color: var(--primary-dark); }
@@ -749,14 +750,14 @@ html.elderly .nav-drawer .nav-links a { padding: 18px 22px; font-size: 1.15rem; 
   .home-page .footer .footer-slogan { display: block; color: #E2E8F0; font-size: calc(15px * var(--elder-text-scale, 1)); font-weight: 600; margin-bottom: 8px; }
 }
 /* ===== 电脑端 Header（≥901px）按设计稿：72px / 圆形山形Logo / 一排导航 / 开始规划 ===== */
-.brand-svg { display: none; }
+.brand-svg { display: block; flex: none; width: 30px; height: 30px; border-radius: 50%; }
 .nav-links-inline, .btn-start-desktop { display: none; }
 .nav-profile-link { display: none !important; }
 .nav-profile-link.active { background: var(--primary-light); color: var(--primary-dark); border-color: transparent; }
 @media (min-width: 901px) {
   .nav { height: 72px; }
   .brand { font-size: calc(22px * var(--elder-text-scale, 1)); gap: 10px; }
-  .brand-svg { display: block; flex: none; }
+  .brand-svg { display: block; flex: none; width: 32px; height: 32px; }
   .brand-emoji { display: none; }
   .nav-links-inline { display: flex; align-items: center; gap: clamp(18px, 2.4vw, 32px); margin-left: clamp(34px, 4vw, 62px); flex: none; }
   .nav-links-inline a { padding: 8px 12px; border-radius: 10px; color: #566174; font-weight: 600; font-size: calc(14px * var(--elder-text-scale, 1)); text-decoration: none; white-space: nowrap; }
