@@ -15,7 +15,7 @@
       const link = document.createElement('a');
       link.href = '/login.html';
       link.textContent = '登录';
-      usageText.append(link, document.createTextNode(' 后查看剩余额度、充值记录与用量明细。'));
+      usageText.append(link, document.createTextNode('后查看剩余额度、充值记录与用量明细。'));
       return;
     }
     const credits = usage && Number.isFinite(Number(usage.credits)) ? Number(usage.credits) : null;
