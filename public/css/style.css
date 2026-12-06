@@ -942,37 +942,18 @@ body::before {
 }
 @keyframes bgFlow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
-/* 漂浮光斑（青绿 + 暖橙，柔和自然） */
-.cursor-aura {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 320px;
-  height: 320px;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 3;
-  opacity: 0;
-  background: radial-gradient(circle, rgba(13, 148, 136, .14), rgba(13, 148, 136, .04) 48%, transparent 70%);
-  mix-blend-mode: multiply;
-  transition: opacity .28s ease;
-}
-.cursor-aura.on { opacity: 1; }
-@media (max-width: 900px), (prefers-reduced-motion: reduce) { .cursor-aura { display: none; } }
-
-.bg-fx { --mx: 50%; --my: 45%; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.bg-fx::after {
-  content: "";
+/* 背景光粒子：位于内容之下，卡片可完全遮住它们 */
+.bg-canvas {
   position: absolute;
   inset: 0;
-  background: radial-gradient(560px circle at var(--mx) var(--my), rgba(13, 148, 136, .16), rgba(13, 148, 136, .045) 45%, transparent 70%);
-  opacity: .75;
-  transition: opacity .4s ease;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
 }
-.bg-fx .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; will-change: transform; animation: orbFloat 22s ease-in-out infinite; transition: translate .35s ease-out; }
-.bg-fx .orb-1 { translate: calc((var(--mx) - 50vw) * .06) calc((var(--my) - 50vh) * .06); }
-.bg-fx .orb-2 { translate: calc((var(--mx) - 50vw) * -.045) calc((var(--my) - 50vh) * -.055); }
-.bg-fx .orb-3 { translate: calc((var(--mx) - 50vw) * .035) calc((var(--my) - 50vh) * -.04); }
+
+.bg-fx { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bg-fx .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .32; will-change: transform; animation: orbFloat 22s ease-in-out infinite; }
 .orb-1 { width: 380px; height: 380px; background: rgba(13, 148, 136, .34); top: 6%; left: -100px; }
 .orb-2 { width: 320px; height: 320px; background: rgba(249, 115, 22, .24); bottom: 5%; right: -80px; animation-delay: -8s; }
 .orb-3 { width: 260px; height: 260px; background: rgba(15, 118, 110, .22); top: 50%; left: 58%; animation-delay: -14s; }

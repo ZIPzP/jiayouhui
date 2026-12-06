@@ -803,42 +803,17 @@
       try { await window.pageInit(); } catch (e) { console.error('[pageInit]', e); }
     }
   }
-  /* ---------- 动态背景层：流动渐变 + 漂浮光斑（纯视觉，不影响功能） ---------- */
+  /* ---------- 动态背景层：流动渐变 + 鼠标感应的光粒子（纯视觉，不影响功能） ---------- */
   function injectBgFx() {
     if (document.querySelector('.bg-fx')) return;
     const fx = document.createElement('div');
     fx.className = 'bg-fx';
     fx.setAttribute('aria-hidden', 'true');
-    fx.innerHTML = '<span class="aurora"></span><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>';
+    fx.innerHTML = '<canvas class="bg-canvas"></canvas><span class="aurora"></span><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>';
     document.body.insertBefore(fx, document.body.firstChild);
-    // 鼠标跟随的柔光，让非登录/关于页的背景也有轻微互动
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      let auraRaf = 0;
-      let auraX = 0;
-      let auraY = 0;
-      const darkPage = document.body.classList.contains('particles-page') || document.body.classList.contains('auth-page');
-      let aura = null;
-      if (!darkPage) {
-        aura = document.createElement('div');
-        aura.className = 'cursor-aura';
-        aura.setAttribute('aria-hidden', 'true');
-        document.body.appendChild(aura);
-      }
-      window.addEventListener('pointermove', (event) => {
-        auraX = event.clientX;
-        auraY = event.clientY;
-        if (auraRaf) return;
-        auraRaf = requestAnimationFrame(() => {
-          fx.style.setProperty('--mx', auraX + 'px');
-          fx.style.setProperty('--my', auraY + 'px');
-          if (aura) {
-            aura.style.transform = 'translate3d(' + (auraX - 160) + 'px,' + (auraY - 160) + 'px,0)';
-            aura.classList.add('on');
-          }
-          auraRaf = 0;
-        });
-      }, { passive: true });
-    }
+    const darkPage = document.body.classList.contains('particles-page') || document.body.classList.contains('auth-page');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!darkPage && !reduced) startBgParticles(fx);
     // 顶部滚动进度条
     if (!document.querySelector('.scroll-progress')) {
       const bar = document.createElement('div');
@@ -846,7 +821,6 @@
       bar.setAttribute('aria-hidden', 'true');
       document.body.appendChild(bar);
     }
-    makeParticles(fx);
     if (!document.querySelector('.to-top')) {
       const t = document.createElement('button');
       t.className = 'to-top'; t.type = 'button'; t.setAttribute('aria-label', '回到顶部'); t.innerHTML = '↑';
@@ -941,24 +915,117 @@
     });
   }
 
-  /* ---------- 背景漂浮粒子（动态感） ---------- */
-  function makeParticles(wrap) {
-    if (!wrap) return;
-    const packing = document.body.classList.contains('packing-page');
-    const count = window.innerWidth > 900 ? (packing ? 64 : 26) : (packing ? 32 : 14);
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < count; i++) {
-      const p = document.createElement('span');
-      p.className = 'pdot';
-      const size = (packing ? 4 + Math.random() * 6 : 3 + Math.random() * 5).toFixed(1);
-      p.style.width = size + 'px'; p.style.height = size + 'px';
-      p.style.left = (Math.random() * 100).toFixed(1) + '%';
-      p.style.animationDuration = (9 + Math.random() * 14).toFixed(1) + 's';
-      p.style.animationDelay = (-Math.random() * 20).toFixed(1) + 's';
-      p.style.opacity = (packing ? 0.35 + Math.random() * 0.45 : 0.25 + Math.random() * 0.4).toFixed(2);
-      frag.appendChild(p);
+  /* ---------- 背景光粒子：跟随鼠标轻微避让，位于所有内容之下 ---------- */
+  function startBgParticles(wrap) {
+    if (window.innerWidth <= 900) return;
+    const canvas = wrap.querySelector('.bg-canvas');
+    const ctx = canvas && canvas.getContext('2d');
+    if (!ctx) return;
+    const pointer = { x: -999, y: -999, active: false };
+    const colors = [[13, 148, 136], [20, 184, 166], [249, 115, 22]];
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let particles = [];
+    let raf = 0;
+    let last = 0;
+
+    const rand = (min, max) => min + Math.random() * (max - min);
+
+    function makeParticle() {
+      return {
+        x: rand(0, width),
+        y: rand(0, height),
+        vx: rand(-0.22, 0.22),
+        vy: rand(-0.22, 0.22),
+        r: rand(1.4, 3.2),
+        alpha: rand(0.35, 0.7),
+        phase: rand(0, Math.PI * 2),
+        color: colors[Math.random() < 0.14 ? 2 : (Math.random() < 0.3 ? 1 : 0)]
+      };
     }
-    wrap.appendChild(frag);
+
+    function resize() {
+      const rect = wrap.getBoundingClientRect();
+      width = Math.max(1, rect.width || window.innerWidth);
+      height = Math.max(1, rect.height || window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.max(36, Math.min(84, Math.round((width * height) / 18000)));
+      particles = Array.from({ length: count }, makeParticle);
+      canvas.dataset.particles = String(count);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        const twinkle = 0.72 + 0.28 * Math.sin(last * 0.0012 + p.phase);
+        ctx.globalAlpha = p.alpha * twinkle;
+        ctx.fillStyle = `rgb(${p.color[0]}, ${p.color[1]}, ${p.color[2]})`;
+        ctx.shadowColor = `rgba(${p.color[0]}, ${p.color[1]}, ${p.color[2]}, .55)`;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+
+    function step(timestamp) {
+      const dt = last ? Math.min(2.2, Math.max(0.35, (timestamp - last) / 16.67)) : 1;
+      last = timestamp;
+      for (const p of particles) {
+        if (pointer.active) {
+          const dx = p.x - pointer.x;
+          const dy = p.y - pointer.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 145 && distance > 0.5) {
+            const force = (1 - distance / 145) * 0.03;
+            p.vx += (dx / distance) * force;
+            p.vy += (dy / distance) * force;
+          }
+        }
+        const speed = Math.hypot(p.vx, p.vy);
+        if (speed > 1.1) {
+          p.vx = (p.vx / speed) * 1.1;
+          p.vy = (p.vy / speed) * 1.1;
+        }
+        p.vx *= 0.994;
+        p.vy *= 0.994;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.x < -8) p.x = width + 8;
+        if (p.x > width + 8) p.x = -8;
+        if (p.y < -8) p.y = height + 8;
+        if (p.y > height + 8) p.y = -8;
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      pointer.active = true;
+    }, { passive: true });
+    window.addEventListener('pointerleave', () => { pointer.active = false; });
+    window.addEventListener('resize', () => {
+      resize();
+      if (!raf) raf = requestAnimationFrame(step);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!raf) {
+        raf = requestAnimationFrame(step);
+      }
+    });
+    resize();
+    raf = requestAnimationFrame(step);
   }
 
   /* ---------- 回到顶部按钮 ---------- */
