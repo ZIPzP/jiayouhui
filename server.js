@@ -44,7 +44,7 @@ const MIME = {
    AUTH_GATE=0 仅用于需要在无 Cookie 下直取页面的自动化测试。 */
 const GATED_PAGES = new Set([
   '/', '/index.html', '/destinations.html', '/plan.html', '/packing.html',
-  '/draw.html', '/draw-mobile.html', '/hot.html', '/about.html', '/profile.html'
+  '/draw.html', '/draw-mobile.html', '/hot.html', '/about.html', '/profile.html', '/membership.html'
 ]);
 const AUTH_GATE_ON = process.env.AUTH_GATE !== '0';
 

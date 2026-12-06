@@ -477,7 +477,7 @@
     const save = $('#ai-save');
     if (save) save.addEventListener('click', saveAi);
     // 设置菜单
-    ensureLogoutButton();
+    ensureMenuItems();
     const closeMenu = () => { const m = $('#settingsMenu'); if (m) m.hidden = true; };
     const sb = $('#settingsBtn');
     if (sb) sb.addEventListener('click', (e) => {
@@ -617,29 +617,38 @@
     }
   }
 
-  /** 同步会话账户：登录后显示用户名入口；未登录时不显示任何“登录”按钮（由首次访问门禁负责） */
-  function ensureLogoutButton() {
+  /** 设置菜单里的“我的账户”和登录/退出登录；导航栏不再放账户按钮。 */
+  function ensureMenuItems() {
     const menu = document.getElementById('settingsMenu');
-    if (!menu || document.getElementById('menuLogout')) return;
-    const button = document.createElement('button');
-    button.id = 'menuLogout';
-    button.type = 'button';
-    button.hidden = false;
-    button.textContent = '登录';
-    const ai = menu.querySelector('#menuAi');
-    if (ai) ai.after(button);
-    else menu.insertBefore(button, menu.firstChild);
+    if (!menu) return;
+    let account = document.getElementById('menuAccount');
+    if (!account) {
+      account = document.createElement('a');
+      account.id = 'menuAccount';
+      account.href = '/profile.html';
+      account.textContent = '👤 我的账户';
+      account.hidden = true;
+      const ai = menu.querySelector('#menuAi');
+      if (ai) menu.insertBefore(account, ai);
+      else menu.insertBefore(account, menu.firstChild);
+    }
+    let button = document.getElementById('menuLogout');
+    if (!button) {
+      button = document.createElement('button');
+      button.id = 'menuLogout';
+      button.type = 'button';
+      button.hidden = false;
+      button.textContent = '👤 登录';
+      const ai = menu.querySelector('#menuAi');
+      if (ai) ai.after(button);
+      else menu.insertBefore(button, menu.firstChild);
+    }
   }
 
   function setAccountUI(user) {
     state.account = user || null;
-    ensureLogoutButton();
-    $$('.nav-account-link').forEach((link) => {
-      if (!user) { link.remove(); return; }
-      link.textContent = user.username;
-      link.href = '/profile.html';
-      link.title = '我的账户：' + user.username;
-    });
+    ensureMenuItems();
+    $$('.nav-account-link').forEach((link) => link.remove());
     if (!user) {
       const actions = document.querySelector('.nav-actions');
       if (actions && !actions.querySelector('.nav-login-link')) {
@@ -661,31 +670,12 @@
     } else {
       $$('.nav-login-link').forEach((link) => link.remove());
     }
-    if (user) {
-      const actions = document.querySelector('.nav-actions');
-      if (actions && !actions.querySelector('.nav-account-link')) {
-        const link = document.createElement('a');
-        link.className = 'btn btn-ghost nav-account-link';
-        link.href = '/profile.html';
-        link.textContent = user.username;
-        link.title = '我的账户：' + user.username;
-        const profileLink = actions.querySelector('.nav-profile-link');
-        actions.insertBefore(link, profileLink || actions.querySelector('.btn-start-desktop') || null);
-      }
-      const links = document.getElementById('navLinks');
-      if (links && !links.querySelector('.nav-account-link')) {
-        const link = document.createElement('a');
-        link.className = 'nav-account-link';
-        link.href = '/profile.html';
-        link.textContent = user.username;
-        link.title = '我的账户：' + user.username;
-        links.appendChild(link);
-      }
-    }
+    const account = document.getElementById('menuAccount');
+    if (account) account.hidden = !user;
     const logout = document.getElementById('menuLogout');
     if (logout) {
       logout.hidden = false;
-      logout.textContent = user ? '退出登录' : '登录';
+      logout.textContent = user ? '👋 退出登录' : '👤 登录';
     }
   }
   async function refreshAccount() {

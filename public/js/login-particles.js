@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const canvas = document.getElementById('authParticles');
+  const canvas = document.getElementById('authParticles') || document.getElementById('pageParticles');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

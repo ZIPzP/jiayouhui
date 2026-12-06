@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>家庭 AI 年卡 · 家游汇</title>
+  <link rel="icon" href="/images/brand-mark.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0D9488" />
+  <link rel="stylesheet" href="/css/style.css?v=20261206mob1" />
+  <link rel="stylesheet" href="/css/particles-page.css?v=20261206mob1" />
+  <link rel="stylesheet" href="/css/membership.css?v=20261206mob1" />
+</head>
+<body class="particles-page">
+  <canvas id="pageParticles" aria-hidden="true"></canvas>
+  <header class="nav" id="topnav">
+    <div class="nav-inner">
+      <a class="brand" href="/"><img class="brand-svg" src="/images/brand-mark.svg" alt="" width="32" height="32" /><span>家游汇</span></a>
+      <nav class="nav-links-inline">
+        <a href="/" data-nav="home">首页</a>
+        <a href="/destinations.html" data-nav="destinations">目的地</a>
+        <a href="/plan.html" data-nav="plan">行程规划</a>
+        <a href="/packing.html" data-nav="packing">出行清单</a>
+        <a href="/draw.html" data-nav="discovery">发现</a>
+      </nav>
+      <div class="nav-actions">
+        <div class="settings-wrap">
+          <button class="nav-toggle" id="navToggle" type="button" aria-label="打开菜单" aria-expanded="false" title="菜单">☰</button>
+          <button id="settingsBtn" class="btn btn-ghost" type="button">⚙️ 设置</button>
+          <div class="settings-menu" id="settingsMenu" hidden>
+            <button id="menuElderly" type="button">👴 <span>长辈模式</span></button>
+            <button id="menuAi" type="button">🐱 AI 设置</button>
+            <a id="menuAccount" href="/profile.html" hidden>👤 我的账户</a>
+            <a href="/about.html">📖 关于</a>
+          </div>
+        </div>
+        <a class="btn btn-primary btn-start-desktop" href="/plan.html">开始规划</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="nav-drawer" id="navDrawer" aria-hidden="true">
+    <div class="nav-drawer-head"><img class="drawer-brand-icon" src="/images/brand-mark.svg" alt="" width="22" height="22" /> 家游汇</div>
+    <nav class="nav-links" id="navLinks">
+      <a href="/" data-nav="home">🏠 首页</a>
+      <a href="/destinations.html" data-nav="destinations">🗺️ 目的地</a>
+      <a href="/plan.html" data-nav="plan">🐱 行程规划</a>
+      <a href="/packing.html" data-nav="packing">🎒 出行清单</a>
+      <a href="/draw.html" data-nav="discovery">发现</a>
+    </nav>
+  </div>
+  <div class="nav-backdrop" id="navBackdrop"></div>
+
+  <main class="membership-stage">
+    <section class="membership-card" aria-labelledby="membershipTitle">
+      <p class="membership-eyebrow">家游汇账户</p>
+      <h1 id="membershipTitle">家庭 AI 年卡</h1>
+      <p class="membership-lead">一次开通，全家共用。额度一次到账，按真实用量扣减；失败或规则降级会自动退回。</p>
+
+      <h2 class="membership-section-title">选择方案</h2>
+      <label class="plan-option">
+        <input type="radio" name="membershipPlan" value="家庭 AI 年卡 600点 ¥68/年" checked />
+        <span class="plan-copy">
+          <strong>家庭 AI 年卡</strong>
+          <small>600 点一次到账 · 约 200 次完整规划</small>
+        </span>
+        <span class="plan-price"><strong>68</strong>元 / 年</span>
+      </label>
+      <label class="plan-option">
+        <input type="radio" name="membershipPlan" value="AI 体验包 45 点 ¥9.9" />
+        <span class="plan-copy">
+          <strong>45 点 AI 体验包</strong>
+          <small>约 15 次完整规划 · 适合一到两次出行</small>
+        </span>
+        <span class="plan-price"><strong>9.9</strong>元</span>
+      </label>
+      <label class="plan-option">
+        <input type="radio" name="membershipPlan" value="AI 常用包 150 点 ¥24.9" />
+        <span class="plan-copy">
+          <strong>150 点 AI 常用包</strong>
+          <small>约 50 次完整规划 · 适合多次修改与比价</small>
+        </span>
+        <span class="plan-price"><strong>24.9</strong>元</span>
+      </label>
+      <label class="plan-option">
+        <input type="radio" name="membershipPlan" value="AI 高频包 450 点 ¥59.9" />
+        <span class="plan-copy">
+          <strong>450 点 AI 高频包</strong>
+          <small>约 150 次完整规划 · 适合全年和多家庭使用</small>
+        </span>
+        <span class="plan-price"><strong>59.9</strong>元</span>
+      </label>
+
+      <div class="billing-proof">
+        <strong>价格与用量都公开</strong>
+        <p>完整行程 3 点，修改、问答和清单各 1 点；失败、超时或规则降级不扣点。</p>
+      </div>
+
+      <div class="membership-actions">
+        <button class="btn btn-primary" id="membershipIntent" type="button">记录购买意向</button>
+        <a class="btn btn-ghost" href="/profile.html">返回旅行档案</a>
+      </div>
+      <p class="membership-status" id="membershipStatus" role="status"></p>
+      <p class="membership-note">相关付款功能还在测试，当前仅记录购买意向，不会扣款。</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>家游汇 · 家庭 AI 年卡</p>
+    <p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener"><img class="beian-icon" src="/images/beian-icon.png" alt="备案图标" />赣ICP备2026019601号-1</a></p>
+  </footer>
+
+  <script src="/js/i18n.js?v=20261205auth4"></script>
+  <script src="/js/common.js?v=20261206auth5"></script>
+  <script src="/js/login-particles.js?v=20261206mob1"></script>
+  <script src="/js/membership.js?v=20261206mob1"></script>
+</body>
+</html>
