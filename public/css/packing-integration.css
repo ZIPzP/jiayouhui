@@ -779,11 +779,18 @@ html.elderly body.packing-page {
   body.packing-linked-plan .packing-trip-rail {
     position: static;
     display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-columns: 118px minmax(0, 1fr);
     align-items: start;
+    width: 100%;
     height: auto;
     min-height: 0;
+    gap: 14px;
+    padding: 12px;
     overflow: visible;
+    border: 1px solid rgba(15, 118, 110, .14);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .78);
+    box-shadow: 0 14px 34px rgba(32, 66, 57, .06);
   }
 
   body.packing-linked-plan .packing-rail-wrap {
@@ -798,14 +805,13 @@ html.elderly body.packing-page {
   body.packing-linked-plan .packing-trip-facts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-self: center;
     gap: 8px;
     padding: 2px 0 0;
   }
 
   body.packing-linked-plan .packing-rail-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    display: none;
   }
 
   body.packing-linked-plan .packing-rail-nav a {

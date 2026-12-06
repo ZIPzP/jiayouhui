@@ -330,6 +330,7 @@ html.elderly .modal-close { width: 52px; height: 52px; font-size: 1.3rem; }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
+  .dest-card { opacity: 1 !important; transform: none !important; }
   .packing-layout { grid-template-columns: 1fr; }
   .form-card { position: static; }
   .nav-links { display: none; }
@@ -670,6 +671,9 @@ html.elderly .ai-feedback { padding: 22px 24px; font-size: 1.05rem; }
 .nav-drawer .nav-links a { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 12px; color: var(--ink-soft); font-weight: 600; font-size: 1.05rem; }
 .nav-drawer .nav-links a:hover { background: var(--primary-light); color: var(--primary-dark); }
 .nav-drawer .nav-links a.active { background: var(--primary-light); color: var(--primary-dark); font-weight: 800; }
+.nav-drawer .nav-account-link { display: flex; align-items: center; gap: 10px; margin: 12px 18px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--primary-dark); font-weight: 700; background: rgba(240, 253, 250, .86); }
+.nav-drawer .nav-account-link::before { content: "👤"; font-size: 1.05rem; }
+.nav-drawer .nav-account-link:hover { background: var(--primary-light); }
 .nav-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 85; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
 .nav-backdrop.show { opacity: 1; pointer-events: auto; }
 html.elderly .nav-toggle { width: 52px; height: 52px; font-size: 1.7rem; }
