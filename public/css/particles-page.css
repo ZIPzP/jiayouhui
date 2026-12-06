@@ -3,6 +3,62 @@ body.particles-page {
   color: #ecfdf5;
 }
 
+body.particles-page.about-page {
+  background:
+    radial-gradient(ellipse at 14% 12%, rgba(13, 148, 136, .26), transparent 55%),
+    radial-gradient(ellipse at 88% 78%, rgba(249, 115, 22, .16), transparent 50%),
+    #061b18;
+}
+
+.page-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.page-aurora span {
+  position: absolute;
+  width: min(720px, 78vw);
+  height: min(720px, 78vw);
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: .5;
+  will-change: transform;
+}
+
+.page-aurora span:nth-child(1) {
+  top: -22%;
+  left: -10%;
+  background: conic-gradient(from 120deg, rgba(45, 212, 191, .5), rgba(56, 189, 248, .14), rgba(249, 115, 22, .3), rgba(45, 212, 191, .5));
+  animation: pageAurora 26s linear infinite;
+}
+
+.page-aurora span:nth-child(2) {
+  right: -14%;
+  bottom: -26%;
+  background: conic-gradient(from 300deg, rgba(249, 115, 22, .34), rgba(45, 212, 191, .42), rgba(168, 85, 247, .14), rgba(249, 115, 22, .34));
+  animation: pageAurora 32s linear infinite reverse;
+}
+
+@keyframes pageAurora {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 600px) {
+  .page-aurora span {
+    filter: blur(58px);
+    opacity: .42;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-aurora span {
+    animation: none;
+  }
+}
+
 body.particles-page::before,
 body.particles-page .bg-fx {
   display: none !important;

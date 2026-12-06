@@ -46,7 +46,7 @@ button { -webkit-tap-highlight-color: transparent; }
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 0;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -62,25 +62,25 @@ button { -webkit-tap-highlight-color: transparent; }
   display: block;
   border-radius: 50%;
   filter: blur(90px);
-  opacity: 0.42;
+  opacity: 0.48;
   will-change: transform;
 }
 .auth-aurora span:nth-child(1) {
   width: 52vw; height: 52vw; max-width: 760px; max-height: 760px;
   left: -9%; top: -18%;
-  background: radial-gradient(circle, rgba(20, 184, 166, 0.42), transparent 68%);
+  background: conic-gradient(from 120deg, rgba(45, 212, 191, 0.5), rgba(56, 189, 248, 0.18), rgba(249, 115, 22, 0.32), rgba(45, 212, 191, 0.5));
   animation: drift-a 22s ease-in-out infinite alternate;
 }
 .auth-aurora span:nth-child(2) {
   width: 46vw; height: 46vw; max-width: 680px; max-height: 680px;
   right: -10%; top: 10%;
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.22), transparent 68%);
+  background: conic-gradient(from 300deg, rgba(249, 115, 22, 0.26), rgba(45, 212, 191, 0.42), rgba(34, 211, 238, 0.22), rgba(249, 115, 22, 0.26));
   animation: drift-b 27s ease-in-out infinite alternate;
 }
 .auth-aurora span:nth-child(3) {
   width: 42vw; height: 42vw; max-width: 620px; max-height: 620px;
   left: 28%; bottom: -26%;
-  background: radial-gradient(circle, rgba(232, 184, 109, 0.2), transparent 68%);
+  background: conic-gradient(from 40deg, rgba(232, 184, 109, 0.24), rgba(45, 212, 191, 0.34), rgba(168, 85, 247, 0.14), rgba(232, 184, 109, 0.24));
   animation: drift-c 24s ease-in-out infinite alternate;
 }
 @keyframes drift-a {
@@ -99,7 +99,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .auth-grain {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
   opacity: 0.035;
   mix-blend-mode: overlay;
