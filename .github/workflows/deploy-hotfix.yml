@@ -1,0 +1,87 @@
+name: Deploy hotfix
+
+# 一次性小包部署：只上传 b01ca27 之后变更的文件，避免 74MB 全量包在 SCP 阶段长时间卡住。
+# 触发分支固定为 hotfix-membership，不影响 main 的标准 Verify and deploy。
+on:
+  push:
+    branches: [hotfix-membership]
+
+concurrency:
+  group: deploy-hotfix-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_FILE: jiayouhui-hotfix-${{ github.sha }}.tar.gz
+  REMOTE_UPLOAD_DIR: /tmp/jiayouhui-upload-hotfix/${{ github.sha }}
+
+jobs:
+  deploy:
+    name: 验证并部署小包
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 语法检查
+        run: npm run check
+
+      - name: 安全静态检查
+        run: npm run security
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 构建增量部署包
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          FILES=$(git -c core.quotepath=false diff --name-only b01ca27..HEAD)
+          printf '%s\n' "$FILES"
+          git archive --format=tar.gz --output="release/${{ env.RELEASE_FILE }}" HEAD $FILES deploy/release.sh deploy/smoke-test.sh
+
+      - name: 上传增量部署包
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: admin
+          key: ${{ secrets.SSH_KEY }}
+          source: release/${{ env.RELEASE_FILE }}
+          target: ${{ env.REMOTE_UPLOAD_DIR }}
+          timeout: 120s
+
+      - name: SSH 部署
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: admin
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          command_timeout: 3m
+          script: |
+            set -euo pipefail
+            export PATH=$PATH:/usr/local/bin:/usr/bin
+            REMOTE_DIR='${{ env.REMOTE_UPLOAD_DIR }}'
+            RELEASE_FILE='${{ env.RELEASE_FILE }}'
+            RUNNER_DIR="/tmp/jiayouhui-hotfix-runner-${{ github.run_id }}-${{ github.run_attempt }}"
+            ARCHIVE=$(find "$REMOTE_DIR" -name "$RELEASE_FILE" -type f -print -quit)
+            test -n "$ARCHIVE"
+            sudo rm -rf "$RUNNER_DIR"
+            sudo mkdir -p "$RUNNER_DIR"
+            sudo tar -xzf "$ARCHIVE" -C "$RUNNER_DIR" deploy/release.sh
+            sudo env \
+              DEPLOY_SUDO=sudo \
+              DEPLOY_REVISION='${{ github.sha }}' \
+              DEPLOY_BACKUP_ROOT=/opt/jiayouhui-deploy-backups \
+              DEPLOY_RESTART_COMMAND='sudo pm2 restart jiayouhui --update-env' \
+              BASE_URL=http://127.0.0.1:3000 \
+              bash "$RUNNER_DIR/deploy/release.sh" \
+                "$ARCHIVE" /opt/jiayouhui jiayouhui
+            sudo pm2 save
+            sudo rm -rf "$RUNNER_DIR" "$REMOTE_DIR"
