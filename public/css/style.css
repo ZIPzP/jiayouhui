@@ -943,8 +943,19 @@ body::before {
 @keyframes bgFlow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 /* 漂浮光斑（青绿 + 暖橙，柔和自然） */
-.bg-fx { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.bg-fx .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; will-change: transform; animation: orbFloat 22s ease-in-out infinite; }
+.bg-fx { --mx: 50%; --my: 45%; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bg-fx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(560px circle at var(--mx) var(--my), rgba(13, 148, 136, .16), rgba(13, 148, 136, .045) 45%, transparent 70%);
+  opacity: .75;
+  transition: opacity .4s ease;
+}
+.bg-fx .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; will-change: transform; animation: orbFloat 22s ease-in-out infinite; transition: translate .35s ease-out; }
+.bg-fx .orb-1 { translate: calc((var(--mx) - 50vw) * .022) calc((var(--my) - 50vh) * .022); }
+.bg-fx .orb-2 { translate: calc((var(--mx) - 50vw) * -.016) calc((var(--my) - 50vh) * -.02); }
+.bg-fx .orb-3 { translate: calc((var(--mx) - 50vw) * .012) calc((var(--my) - 50vh) * -.014); }
 .orb-1 { width: 380px; height: 380px; background: rgba(13, 148, 136, .34); top: 6%; left: -100px; }
 .orb-2 { width: 320px; height: 320px; background: rgba(249, 115, 22, .24); bottom: 5%; right: -80px; animation-delay: -8s; }
 .orb-3 { width: 260px; height: 260px; background: rgba(15, 118, 110, .22); top: 50%; left: 58%; animation-delay: -14s; }
