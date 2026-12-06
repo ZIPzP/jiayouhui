@@ -37,6 +37,31 @@
   line-height: 1.8;
 }
 
+.membership-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0 0 8px;
+  padding: 14px 16px;
+  border: 1px solid rgba(13, 148, 136, .18);
+  border-radius: 14px;
+  background: rgba(240, 253, 250, .7);
+  color: var(--ink-soft);
+  font-size: .9rem;
+  line-height: 1.7;
+}
+
+.membership-usage-label {
+  color: var(--primary-dark);
+  font-weight: 800;
+}
+
+.membership-usage a {
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
 .membership-section-title {
   margin: 26px 0 12px;
   font-size: .9rem;

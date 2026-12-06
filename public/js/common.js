@@ -634,7 +634,7 @@
     if (!account) {
       account = document.createElement('a');
       account.id = 'menuAccount';
-      account.href = '/profile.html';
+      account.href = '/membership.html';
       setMenuLabel(account, 'user', '我的账户');
       account.hidden = true;
       const ai = menu.querySelector('#menuAi');
@@ -680,7 +680,10 @@
       $$('.nav-login-link').forEach((link) => link.remove());
     }
     const account = document.getElementById('menuAccount');
-    if (account) account.hidden = !user;
+    if (account) {
+      account.href = '/membership.html';
+      account.hidden = !user;
+    }
     const logout = document.getElementById('menuLogout');
     if (logout) {
       logout.hidden = false;

@@ -314,8 +314,9 @@ test('定价页展示与单次成本一致的额度和套餐', async () => {
   const r = await fetch(BASE + '/profile.html', { headers });
   assert.equal(r.status, 200);
   const html = await r.text();
-  assert.match(html, /查看年卡与额度包/);
+  assert.match(html, /查看会员方案/);
   assert.match(html, /href="\/membership.html"/);
+  assert.doesNotMatch(html, /id="memberTitle"/);
 
   const membership = await fetch(BASE + '/membership.html', { headers });
   assert.equal(membership.status, 200);
