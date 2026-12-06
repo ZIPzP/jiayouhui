@@ -310,12 +310,18 @@ test('恢复摘要对预算字段转义且 plan.js 缓存版本已更新', async
 });
 
 test('定价页展示与单次成本一致的额度和套餐', async () => {
-  const r = await fetch(BASE + '/profile.html', { headers: { cookie: 'jyh_guest=2', referer: BASE + '/login.html' } });
+  const headers = { cookie: 'jyh_guest=2', referer: BASE + '/login.html' };
+  const r = await fetch(BASE + '/profile.html', { headers });
   assert.equal(r.status, 200);
   const html = await r.text();
-  assert.match(html, /新用户先获得 15 点体验额度/);
-  assert.match(html, /完整行程 3 点/);
-  assert.match(html, /45 点 AI 体验包/);
-  assert.match(html, /600 点一次到账/);
-  assert.doesNotMatch(html, /10 点 AI 额度[\s\S]*30 点 AI 额度[\s\S]*80 点 AI 额度/);
+  assert.match(html, /查看年卡与额度包/);
+  assert.match(html, /href="\/membership.html"/);
+
+  const membership = await fetch(BASE + '/membership.html', { headers });
+  assert.equal(membership.status, 200);
+  const membershipHtml = await membership.text();
+  assert.match(membershipHtml, /完整行程 3 点/);
+  assert.match(membershipHtml, /45 点 AI 体验包/);
+  assert.match(membershipHtml, /600 点一次到账/);
+  assert.doesNotMatch(membershipHtml, /10 点 AI 额度[\s\S]*30 点 AI 额度[\s\S]*80 点 AI 额度/);
 });
