@@ -18,6 +18,7 @@
     settings: '<path d="M4 7h7M15 7h5M4 17h5M13 17h7"/><circle cx="13" cy="7" r="2"/><circle cx="11" cy="17" r="2"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     users: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5"/>',
+    logout: '<path d="M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="m14 8 4 4-4 4"/><path d="M18 12H9"/>',
     book: '<path d="M3 5.5A3.5 3.5 0 0 1 6.5 2H11v17H6.5A3.5 3.5 0 0 0 3 22V5.5ZM21 5.5A3.5 3.5 0 0 0 17.5 2H13v17h4.5A3.5 3.5 0 0 1 21 22V5.5Z"/>',
     warning: '<path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5M12 17.5v.1"/>',
     plane: '<path d="M22 2 9.5 14.5M22 2l-7 20-5.5-7.5L2 9l20-7Z"/>',
@@ -64,7 +65,7 @@
   const EMOJI_ICONS = {
     '🏠':'home','🏡':'home','🗺️':'map','🗺':'map','🧭':'compass','🏞️':'mountain','🏞':'mountain',
     '🐱':'sparkles','🎒':'backpack','🧳':'backpack','📦':'package','🔥':'flame','🎲':'dice',
-    '📖':'book','⚠️':'warning','⚠':'warning','👴':'user','🧑':'user','🧒':'user','👨‍👩‍👧':'users',
+    '📖':'book','⚠️':'warning','⚠':'warning','👴':'users','👤':'user','👋':'logout','🧑':'user','🧒':'user','👨‍👩‍👧':'users',
     '⚙️':'settings','⚙':'settings','☰':'menu','✕':'close','‹':'arrow-left','›':'arrow-right','↑':'arrow-up',
     '📅':'calendar','🌤️':'cloudSun','🌤':'cloudSun','✈️':'plane','✈':'plane','🚄':'train','🚗':'car','🚌':'bus',
     '❓':'help','🤷':'help','🌅':'sun','☀️':'sun','☀':'sun','🌇':'sun','🌶️':'warning','🌶':'warning',
@@ -618,6 +619,14 @@
   }
 
   /** 设置菜单里的“我的账户”和登录/退出登录；导航栏不再放账户按钮。 */
+  function setMenuLabel(el, icon, label) {
+    if (!el) return;
+    el.textContent = '';
+    el.appendChild(makeUiIcon(icon));
+    el.appendChild(document.createTextNode(' ' + label));
+    el.classList.add('has-ui-icon');
+  }
+
   function ensureMenuItems() {
     const menu = document.getElementById('settingsMenu');
     if (!menu) return;
@@ -626,7 +635,7 @@
       account = document.createElement('a');
       account.id = 'menuAccount';
       account.href = '/profile.html';
-      account.textContent = '👤 我的账户';
+      setMenuLabel(account, 'user', '我的账户');
       account.hidden = true;
       const ai = menu.querySelector('#menuAi');
       if (ai) menu.insertBefore(account, ai);
@@ -638,7 +647,7 @@
       button.id = 'menuLogout';
       button.type = 'button';
       button.hidden = false;
-      button.textContent = '👤 登录';
+      setMenuLabel(button, 'user', '登录');
       const ai = menu.querySelector('#menuAi');
       if (ai) ai.after(button);
       else menu.insertBefore(button, menu.firstChild);
@@ -675,7 +684,7 @@
     const logout = document.getElementById('menuLogout');
     if (logout) {
       logout.hidden = false;
-      logout.textContent = user ? '👋 退出登录' : '👤 登录';
+      setMenuLabel(logout, user ? 'logout' : 'user', user ? '退出登录' : '登录');
     }
   }
   async function refreshAccount() {
@@ -799,6 +808,22 @@
     fx.setAttribute('aria-hidden', 'true');
     fx.innerHTML = '<span class="aurora"></span><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>';
     document.body.insertBefore(fx, document.body.firstChild);
+    // 鼠标跟随的柔光，让非登录/关于页的背景也有轻微互动
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let auraRaf = 0;
+      let auraX = 0;
+      let auraY = 0;
+      window.addEventListener('pointermove', (event) => {
+        auraX = event.clientX;
+        auraY = event.clientY;
+        if (auraRaf) return;
+        auraRaf = requestAnimationFrame(() => {
+          fx.style.setProperty('--mx', auraX + 'px');
+          fx.style.setProperty('--my', auraY + 'px');
+          auraRaf = 0;
+        });
+      }, { passive: true });
+    }
     // 顶部滚动进度条
     if (!document.querySelector('.scroll-progress')) {
       const bar = document.createElement('div');

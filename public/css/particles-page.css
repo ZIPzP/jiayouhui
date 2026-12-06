@@ -61,12 +61,12 @@ body.particles-page .section-head p {
 
 body.particles-page .card,
 body.particles-page .about-card {
-  background: rgba(255, 253, 248, .95);
-  border-color: rgba(153, 246, 228, .22);
+  background: rgba(255, 253, 248, .68);
+  border: 1px solid rgba(255, 255, 255, .5);
   color: var(--ink);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .28);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .26), inset 0 1px 0 rgba(255, 255, 255, .62);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
 }
 
 body.particles-page .card p,
