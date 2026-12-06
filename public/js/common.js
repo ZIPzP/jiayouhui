@@ -813,6 +813,14 @@
       let auraRaf = 0;
       let auraX = 0;
       let auraY = 0;
+      const darkPage = document.body.classList.contains('particles-page') || document.body.classList.contains('auth-page');
+      let aura = null;
+      if (!darkPage) {
+        aura = document.createElement('div');
+        aura.className = 'cursor-aura';
+        aura.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(aura);
+      }
       window.addEventListener('pointermove', (event) => {
         auraX = event.clientX;
         auraY = event.clientY;
@@ -820,6 +828,10 @@
         auraRaf = requestAnimationFrame(() => {
           fx.style.setProperty('--mx', auraX + 'px');
           fx.style.setProperty('--my', auraY + 'px');
+          if (aura) {
+            aura.style.transform = 'translate3d(' + (auraX - 160) + 'px,' + (auraY - 160) + 'px,0)';
+            aura.classList.add('on');
+          }
           auraRaf = 0;
         });
       }, { passive: true });
