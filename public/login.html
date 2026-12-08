@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0D9488" />
-  <link rel="stylesheet" href="/css/login.css?v=20261208auth2" />
+  <link rel="stylesheet" href="/css/login.css?v=20261208auth4" />
 </head>
 <body>
   <div class="auth-page">
@@ -66,17 +66,12 @@
           <div class="field">
             <span class="field-label" data-zh="人机验证" data-en="Human check">人机验证</span>
             <div class="slide-captcha" id="slideCaptcha">
-              <div class="slide-captcha-stage" id="captchaStage">
-                <img id="captchaBg" alt="" draggable="false" />
-                <img id="captchaPiece" alt="" draggable="false" />
-                <span class="slide-captcha-loading" id="captchaLoading" data-zh="加载中…" data-en="Loading…">加载中…</span>
-              </div>
               <div class="slide-captcha-track" id="captchaTrack">
                 <span class="slide-captcha-fill" id="captchaFill"></span>
-                <span class="slide-captcha-label" id="captchaLabel" data-zh="拖动滑块完成拼图" data-en="Slide to fit the puzzle">拖动滑块完成拼图</span>
-                <button class="slide-captcha-handle" id="captchaHandle" type="button" aria-label="拖动滑块完成拼图">→</button>
+                <span class="slide-captcha-label" id="captchaLabel" data-zh="按住滑块，拖到最右侧" data-en="Drag the slider to the far right">按住滑块，拖到最右侧</span>
+                <button class="slide-captcha-handle" id="captchaHandle" type="button" aria-label="拖动滑块到最右侧">→</button>
               </div>
-              <button id="captchaRefresh" class="slide-captcha-refresh" type="button" data-zh="换一张" data-en="New puzzle">换一张</button>
+              <p class="slide-captcha-hint" id="captchaHint" data-zh="必须滑到最右侧才能通过验证" data-en="The slider must reach the far right to pass">必须滑到最右侧才能通过验证</p>
             </div>
           </div>
           <label class="field">
@@ -120,6 +115,6 @@
     </div>
   </div>
   <script src="/js/login-particles.js?v=20261206mob1"></script>
-  <script src="/js/login.js?v=20261208auth3"></script>
+  <script src="/js/login.js?v=20261208auth4"></script>
 </body>
 </html>

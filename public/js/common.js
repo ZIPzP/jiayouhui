@@ -924,6 +924,107 @@
     });
   }
 
+  /* ---------- 首页首屏光尘：贴合旅行主题的缓慢上浮与鼠标视差 ---------- */
+  function startHeroFx() {
+    const host = document.querySelector('.hero-desktop') || document.querySelector('#hero.hero');
+    if (!host || host.querySelector('.hero-canvas')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ambient = document.createElement('div');
+    ambient.className = 'hero-ambient';
+    ambient.setAttribute('aria-hidden', 'true');
+    host.appendChild(ambient);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'hero-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    host.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    const palette = [[255, 255, 255], [255, 224, 168], [153, 246, 228]];
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let particles = [];
+    let raf = 0;
+    let last = 0;
+    const rand = (min, max) => min + Math.random() * (max - min);
+
+    function makeParticle() {
+      return {
+        x: rand(0, width),
+        y: rand(0, height),
+        vx: rand(-0.08, 0.08),
+        vy: rand(-0.34, -0.1),
+        r: rand(0.8, 2.4),
+        alpha: rand(0.24, 0.62),
+        phase: rand(0, Math.PI * 2),
+        depth: rand(0.35, 1.2),
+        color: palette[Math.random() < 0.2 ? 1 : (Math.random() < 0.3 ? 2 : 0)]
+      };
+    }
+
+    function resize() {
+      const rect = host.getBoundingClientRect();
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = window.innerWidth > 900 ? 48 : 26;
+      particles = Array.from({ length: count }, makeParticle);
+    }
+
+    function draw() {
+      const parallaxX = pointer.tx * 10;
+      const parallaxY = pointer.ty * 8;
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        const twinkle = 0.7 + 0.3 * Math.sin(last * 0.0013 + p.phase);
+        ctx.globalAlpha = p.alpha * twinkle;
+        ctx.fillStyle = `rgb(${p.color[0]}, ${p.color[1]}, ${p.color[2]})`;
+        ctx.shadowColor = `rgba(${p.color[0]}, ${p.color[1]}, ${p.color[2]}, .7)`;
+        ctx.shadowBlur = 7;
+        ctx.beginPath();
+        ctx.arc(p.x + parallaxX * p.depth, p.y + parallaxY * p.depth, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+
+    function step(timestamp) {
+      const dt = last ? Math.min(2.2, Math.max(0.35, (timestamp - last) / 16.67)) : 1;
+      last = timestamp;
+      pointer.tx += (pointer.x - pointer.tx) * 0.045;
+      pointer.ty += (pointer.y - pointer.ty) * 0.045;
+      for (const p of particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y < -8) { p.y = height + 8; p.x = rand(0, width); }
+        if (p.x < -8) p.x = width + 8;
+        if (p.x > width + 8) p.x = -8;
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      pointer.x = (event.clientX / window.innerWidth - 0.5) * 2;
+      pointer.y = (event.clientY / window.innerHeight - 0.5) * 2;
+    }, { passive: true });
+    window.addEventListener('resize', () => {
+      resize();
+      if (!raf) raf = requestAnimationFrame(step);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+      else if (!raf) raf = requestAnimationFrame(step);
+    });
+    resize();
+    raf = requestAnimationFrame(step);
+  }
+
   /* ---------- 背景光粒子：跟随鼠标轻微避让，位于所有内容之下 ---------- */
   function startBgParticles(wrap) {
     if (window.innerWidth <= 900) return;
@@ -1050,6 +1151,7 @@
 
   async function init() {
     injectBgFx();
+    startHeroFx();
     observeReveal();
     // 老浏览器没有 IntersectionObserver 时，直接显示所有入场元素
     if (!revealIO) document.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('in'));

@@ -25,82 +25,89 @@
   }
   const clientId = loadClientId();
   let captchaId = '';
-  let captchaAnswer = null;
-  let captchaTouched = false;
-  let captchaScale = 1;
+  let captchaPassed = false;
   let captchaOffset = 0;
-  let captchaMaxOffset = 0;
-  let captchaMeta = null;
+  let captchaMax = 0;
+  let captchaFailTimer = 0;
 
   function setCaptchaOffset(value) {
-    const stage = $('#captchaStage');
-    const piece = $('#captchaPiece');
     const track = $('#captchaTrack');
     const handle = $('#captchaHandle');
     const fill = $('#captchaFill');
-    if (!stage || !piece || !track || !handle || !fill) return;
-    captchaMaxOffset = Math.max(0, stage.clientWidth - piece.offsetWidth);
-    captchaOffset = Math.max(0, Math.min(captchaMaxOffset, value));
-    piece.style.left = `${captchaOffset}px`;
-    const handleMax = Math.max(0, track.clientWidth - handle.offsetWidth);
-    const ratio = captchaMaxOffset > 0 ? captchaOffset / captchaMaxOffset : 0;
-    const handleLeft = ratio * handleMax;
-    handle.style.left = `${handleLeft}px`;
-    fill.style.width = `${handleLeft + handle.offsetWidth / 2}px`;
-    captchaAnswer = Math.round(captchaOffset / captchaScale);
-  }
-
-  function syncCaptchaSize() {
-    const stage = $('#captchaStage');
-    const piece = $('#captchaPiece');
-    if (!stage || !piece || !captchaMeta) return;
-    captchaScale = stage.clientWidth / captchaMeta.width;
-    piece.style.width = `${captchaMeta.pieceSize * captchaScale}px`;
-    piece.style.height = `${captchaMeta.pieceSize * captchaScale}px`;
-    piece.style.top = `${captchaMeta.pieceTop * captchaScale}px`;
-    const current = captchaAnswer === null ? 0 : captchaAnswer * captchaScale;
-    setCaptchaOffset(current);
+    if (!track || !handle || !fill) return;
+    captchaMax = Math.max(0, track.clientWidth - handle.offsetWidth - 2);
+    captchaOffset = Math.max(0, Math.min(captchaMax, value));
+    handle.style.left = `${captchaOffset}px`;
+    fill.style.width = `${captchaOffset + handle.offsetWidth}px`;
   }
 
   async function loadCaptcha() {
-    const stage = $('#captchaStage');
-    const bg = $('#captchaBg');
-    const piece = $('#captchaPiece');
+    const track = $('#captchaTrack');
     const label = $('#captchaLabel');
-    if (!stage || !bg || !piece || !label) return;
+    const handle = $('#captchaHandle');
+    if (!track || !label || !handle) return;
     captchaId = '';
-    captchaAnswer = null;
-    captchaTouched = false;
-    captchaMeta = null;
-    stage.classList.remove('ready');
-    bg.removeAttribute('src');
-    piece.removeAttribute('src');
-    label.textContent = tx('加载中…', 'Loading…');
+    captchaPassed = false;
+    captchaOffset = 0;
+    window.clearTimeout(captchaFailTimer);
+    track.classList.remove('is-error', 'is-done');
+    handle.style.transition = '';
+    handle.style.left = '0px';
+    $('#captchaFill').style.width = '0px';
+    label.textContent = tx('按住滑块，拖到最右侧', 'Drag the slider to the far right');
     try {
       const response = await fetch('/api/auth/captcha', { headers: { Accept: 'application/json' } });
       const data = await response.json();
-      if (!response.ok || !data || !data.id || !data.background || !data.piece) throw new Error('captcha');
+      if (!response.ok || !data || !data.id) throw new Error('captcha');
       captchaId = String(data.id);
-      captchaMeta = data;
-      bg.addEventListener('load', () => {
-        if (!captchaId) return;
-        stage.classList.add('ready');
-        syncCaptchaSize();
-        label.textContent = tx('拖动滑块完成拼图', 'Slide to fit the puzzle');
-      }, { once: true });
-      piece.addEventListener('load', () => syncCaptchaSize(), { once: true });
-      bg.src = data.background;
-      piece.src = data.piece;
     } catch {
       captchaId = '';
-      label.textContent = tx('加载失败，请点“换一张”', 'Failed to load, tap New puzzle');
+      label.textContent = tx('验证加载失败，请稍后重试', 'Verification failed to load, please retry');
     }
   }
 
-  function bindCaptchaDrag() {
-    const piece = $('#captchaPiece');
+  function failCaptcha() {
+    const track = $('#captchaTrack');
+    const label = $('#captchaLabel');
     const handle = $('#captchaHandle');
-    if (!piece || !handle) return;
+    const fill = $('#captchaFill');
+    if (!track || !label || !handle || !fill) return;
+    captchaPassed = false;
+    track.classList.remove('is-done');
+    track.classList.add('is-error');
+    label.textContent = tx('没滑到最右侧，请重试', 'Not at the far right — try again');
+    handle.style.transition = 'left .22s ease';
+    handle.style.left = '0px';
+    fill.style.width = `${handle.offsetWidth}px`;
+    captchaOffset = 0;
+    window.clearTimeout(captchaFailTimer);
+    captchaFailTimer = window.setTimeout(() => {
+      track.classList.remove('is-error');
+      handle.style.transition = '';
+      label.textContent = tx('按住滑块，拖到最右侧', 'Drag the slider to the far right');
+    }, 650);
+  }
+
+  function passCaptcha() {
+    const track = $('#captchaTrack');
+    const label = $('#captchaLabel');
+    const handle = $('#captchaHandle');
+    const fill = $('#captchaFill');
+    if (!track || !label || !handle || !fill) return;
+    captchaPassed = true;
+    track.classList.remove('is-error');
+    track.classList.add('is-done');
+    label.textContent = tx('验证通过', 'Verified');
+    handle.style.transition = '';
+    handle.style.left = `${captchaMax}px`;
+    fill.style.width = '100%';
+    captchaOffset = captchaMax;
+  }
+
+  function bindCaptchaDrag() {
+    const track = $('#captchaTrack');
+    const handle = $('#captchaHandle');
+    if (!track || !handle) return;
     let startX = 0;
     let startOffset = 0;
     let dragging = false;
@@ -108,28 +115,32 @@
       if (!dragging) return;
       dragging = false;
       window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
     };
     const move = (event) => {
       if (!dragging) return;
       event.preventDefault();
       setCaptchaOffset(startOffset + event.clientX - startX);
     };
+    const up = () => {
+      if (!dragging) return;
+      stop();
+      if (!captchaPassed && captchaOffset >= captchaMax - 2) passCaptcha();
+      else if (!captchaPassed) failCaptcha();
+    };
     const start = (event) => {
-      if (!captchaId) return;
+      if (!captchaId || captchaPassed) return;
       event.preventDefault();
       dragging = true;
-      captchaTouched = true;
       startX = event.clientX;
       startOffset = captchaOffset;
       window.addEventListener('pointermove', move, { passive: false });
-      window.addEventListener('pointerup', stop);
-      window.addEventListener('pointercancel', stop);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     };
-    piece.addEventListener('pointerdown', start);
     handle.addEventListener('pointerdown', start);
-    window.addEventListener('resize', () => { if (captchaMeta) syncCaptchaSize(); });
+    window.addEventListener('resize', () => { if (!captchaPassed) setCaptchaOffset(0); });
   }
 
   function updateRegisterReward() {
@@ -302,7 +313,6 @@
     $('#tabRegister')?.addEventListener('click', () => showTab('register'));
     $$('[data-switch]').forEach((button) => button.addEventListener('click', () => showTab(button.dataset.switch)));
     $('#registerInvite')?.addEventListener('input', updateRegisterReward);
-    $('#captchaRefresh')?.addEventListener('click', loadCaptcha);
     $$('[data-toggle-password]').forEach((button) => {
       button.addEventListener('click', () => {
         const input = document.getElementById(button.dataset.togglePassword);
@@ -353,13 +363,13 @@
       const username = $('#registerUsername').value.trim();
       const password = $('#registerPassword').value;
       const confirm = $('#registerConfirm').value;
-      if (!captchaId || captchaAnswer === null || !captchaTouched) return showError('registerError', tx('请拖动滑块完成人机验证。', 'Please slide the puzzle to verify.'));
+      if (!captchaId || !captchaPassed) return showError('registerError', tx('请把滑块拖到最右侧完成验证。', 'Please drag the slider all the way to the right.'));
       if (username.length < 3 || username.length > 24) return showError('registerError', tx('用户名需为 3-24 个字符。', 'Username must be 3-24 characters.'));
       if (password.length < 8) return showError('registerError', tx('密码至少 8 位。', 'Password must be at least 8 characters.'));
       if (password !== confirm) return showError('registerError', tx('两次输入的密码不一致。', 'The passwords do not match.'));
       setLoading(registerForm, true, '正在创建账户…', 'Creating account…');
       try {
-        const data = await request('/api/auth/register', { inviteCode, username, password, clientId, captchaId, captchaAnswer });
+        const data = await request('/api/auth/register', { inviteCode, username, password, clientId, captchaId, captchaAnswer: 'end' });
         storeToken(data);
         clearGuestFlag();
         const button = registerForm.querySelector('.auth-submit');
