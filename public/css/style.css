@@ -134,9 +134,9 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
   z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(closest-side at 24% 30%, rgba(45, 212, 191, .42), transparent 72%),
-    radial-gradient(closest-side at 78% 70%, rgba(249, 115, 22, .26), transparent 72%),
-    radial-gradient(closest-side at 60% 20%, rgba(255, 255, 255, .16), transparent 68%);
+    radial-gradient(closest-side at 24% 30%, rgba(45, 212, 191, .52), transparent 72%),
+    radial-gradient(closest-side at 78% 70%, rgba(249, 115, 22, .34), transparent 72%),
+    radial-gradient(closest-side at 60% 20%, rgba(255, 255, 255, .22), transparent 68%);
   filter: blur(38px);
   animation: heroAmbient 20s ease-in-out infinite alternate;
 }
