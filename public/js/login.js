@@ -25,23 +25,111 @@
   }
   const clientId = loadClientId();
   let captchaId = '';
+  let captchaAnswer = null;
+  let captchaTouched = false;
+  let captchaScale = 1;
+  let captchaOffset = 0;
+  let captchaMaxOffset = 0;
+  let captchaMeta = null;
+
+  function setCaptchaOffset(value) {
+    const stage = $('#captchaStage');
+    const piece = $('#captchaPiece');
+    const track = $('#captchaTrack');
+    const handle = $('#captchaHandle');
+    const fill = $('#captchaFill');
+    if (!stage || !piece || !track || !handle || !fill) return;
+    captchaMaxOffset = Math.max(0, stage.clientWidth - piece.offsetWidth);
+    captchaOffset = Math.max(0, Math.min(captchaMaxOffset, value));
+    piece.style.left = `${captchaOffset}px`;
+    const handleMax = Math.max(0, track.clientWidth - handle.offsetWidth);
+    const ratio = captchaMaxOffset > 0 ? captchaOffset / captchaMaxOffset : 0;
+    const handleLeft = ratio * handleMax;
+    handle.style.left = `${handleLeft}px`;
+    fill.style.width = `${handleLeft + handle.offsetWidth / 2}px`;
+    captchaAnswer = Math.round(captchaOffset / captchaScale);
+  }
+
+  function syncCaptchaSize() {
+    const stage = $('#captchaStage');
+    const piece = $('#captchaPiece');
+    if (!stage || !piece || !captchaMeta) return;
+    captchaScale = stage.clientWidth / captchaMeta.width;
+    piece.style.width = `${captchaMeta.pieceSize * captchaScale}px`;
+    piece.style.height = `${captchaMeta.pieceSize * captchaScale}px`;
+    piece.style.top = `${captchaMeta.pieceTop * captchaScale}px`;
+    const current = captchaAnswer === null ? 0 : captchaAnswer * captchaScale;
+    setCaptchaOffset(current);
+  }
 
   async function loadCaptcha() {
-    const question = $('#captchaQuestion');
-    const answer = $('#registerCaptcha');
-    if (!question || !answer) return;
-    question.textContent = '…';
-    answer.value = '';
+    const stage = $('#captchaStage');
+    const bg = $('#captchaBg');
+    const piece = $('#captchaPiece');
+    const label = $('#captchaLabel');
+    if (!stage || !bg || !piece || !label) return;
     captchaId = '';
+    captchaAnswer = null;
+    captchaTouched = false;
+    captchaMeta = null;
+    stage.classList.remove('ready');
+    bg.removeAttribute('src');
+    piece.removeAttribute('src');
+    label.textContent = tx('加载中…', 'Loading…');
     try {
       const response = await fetch('/api/auth/captcha', { headers: { Accept: 'application/json' } });
       const data = await response.json();
-      if (!response.ok || !data || !data.id) throw new Error('captcha');
+      if (!response.ok || !data || !data.id || !data.background || !data.piece) throw new Error('captcha');
       captchaId = String(data.id);
-      question.textContent = String(data.question || '').replace(/\?$/, '').trim() + ' = ?';
+      captchaMeta = data;
+      bg.addEventListener('load', () => {
+        if (!captchaId) return;
+        stage.classList.add('ready');
+        syncCaptchaSize();
+        label.textContent = tx('拖动滑块完成拼图', 'Slide to fit the puzzle');
+      }, { once: true });
+      piece.addEventListener('load', () => syncCaptchaSize(), { once: true });
+      bg.src = data.background;
+      piece.src = data.piece;
     } catch {
-      question.textContent = '—';
+      captchaId = '';
+      label.textContent = tx('加载失败，请点“换一张”', 'Failed to load, tap New puzzle');
     }
+  }
+
+  function bindCaptchaDrag() {
+    const piece = $('#captchaPiece');
+    const handle = $('#captchaHandle');
+    if (!piece || !handle) return;
+    let startX = 0;
+    let startOffset = 0;
+    let dragging = false;
+    const stop = () => {
+      if (!dragging) return;
+      dragging = false;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+    const move = (event) => {
+      if (!dragging) return;
+      event.preventDefault();
+      setCaptchaOffset(startOffset + event.clientX - startX);
+    };
+    const start = (event) => {
+      if (!captchaId) return;
+      event.preventDefault();
+      dragging = true;
+      captchaTouched = true;
+      startX = event.clientX;
+      startOffset = captchaOffset;
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    };
+    piece.addEventListener('pointerdown', start);
+    handle.addEventListener('pointerdown', start);
+    window.addEventListener('resize', () => { if (captchaMeta) syncCaptchaSize(); });
   }
 
   function updateRegisterReward() {
@@ -265,8 +353,7 @@
       const username = $('#registerUsername').value.trim();
       const password = $('#registerPassword').value;
       const confirm = $('#registerConfirm').value;
-      const captchaAnswer = $('#registerCaptcha').value.trim();
-      if (!captchaId || !captchaAnswer) return showError('registerError', tx('请完成人机验证。', 'Please complete the human check.'));
+      if (!captchaId || captchaAnswer === null || !captchaTouched) return showError('registerError', tx('请拖动滑块完成人机验证。', 'Please slide the puzzle to verify.'));
       if (username.length < 3 || username.length > 24) return showError('registerError', tx('用户名需为 3-24 个字符。', 'Username must be 3-24 characters.'));
       if (password.length < 8) return showError('registerError', tx('密码至少 8 位。', 'Password must be at least 8 characters.'));
       if (password !== confirm) return showError('registerError', tx('两次输入的密码不一致。', 'The passwords do not match.'));
@@ -354,6 +441,7 @@
   applyLang();
   bindTabs();
   bindForms();
+  bindCaptchaDrag();
   bindAmbient();
   bindTryNow();
   const mobileDefault = window.matchMedia('(max-width: 900px)').matches && !location.hash;

@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>登录 · 家游汇</title>
-  <meta name="description" content="登录家游汇，领取 300 点 AI 行程额度，和家人一起规划下一次出发。" />
+  <meta name="description" content="登录或注册家游汇，使用 AI 规划家庭行程。" />
   <link rel="icon" href="/images/brand-mark.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0D9488" />
-  <link rel="stylesheet" href="/css/login.css?v=20261208auth1" />
+  <link rel="stylesheet" href="/css/login.css?v=20261208auth2" />
 </head>
 <body>
   <div class="auth-page">
@@ -63,14 +63,22 @@
             <span class="field-label" data-zh="邀请码（可选，额外 300 点）" data-en="Invite code (optional, +300 credits)">邀请码（可选，额外 300 点）</span>
             <input id="registerInvite" name="inviteCode" type="text" autocomplete="off" spellcheck="false" maxlength="8" placeholder="JYH00001" data-zh-placeholder="例如：JYH00001" data-en-placeholder="e.g. JYH00001" />
           </label>
-          <label class="field">
+          <div class="field">
             <span class="field-label" data-zh="人机验证" data-en="Human check">人机验证</span>
-            <span class="captcha-row">
-              <span id="captchaQuestion" class="captcha-question">—</span>
-              <input id="registerCaptcha" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="答案" data-zh-placeholder="答案" data-en-placeholder="Answer" />
-              <button id="captchaRefresh" class="captcha-refresh" type="button" aria-label="换一题" data-zh="换一题" data-en="New">换一题</button>
-            </span>
-          </label>
+            <div class="slide-captcha" id="slideCaptcha">
+              <div class="slide-captcha-stage" id="captchaStage">
+                <img id="captchaBg" alt="" draggable="false" />
+                <img id="captchaPiece" alt="" draggable="false" />
+                <span class="slide-captcha-loading" id="captchaLoading" data-zh="加载中…" data-en="Loading…">加载中…</span>
+              </div>
+              <div class="slide-captcha-track" id="captchaTrack">
+                <span class="slide-captcha-fill" id="captchaFill"></span>
+                <span class="slide-captcha-label" id="captchaLabel" data-zh="拖动滑块完成拼图" data-en="Slide to fit the puzzle">拖动滑块完成拼图</span>
+                <button class="slide-captcha-handle" id="captchaHandle" type="button" aria-label="拖动滑块完成拼图">→</button>
+              </div>
+              <button id="captchaRefresh" class="slide-captcha-refresh" type="button" data-zh="换一张" data-en="New puzzle">换一张</button>
+            </div>
+          </div>
           <label class="field">
             <span class="field-label" data-zh="用户名" data-en="Username">用户名</span>
             <input id="registerUsername" name="username" type="text" autocomplete="username" maxlength="24" placeholder="3-24 位中文、字母、数字" data-zh-placeholder="3-24 位中文、字母、数字" data-en-placeholder="3-24 letters, numbers or Chinese characters" />
@@ -112,6 +120,6 @@
     </div>
   </div>
   <script src="/js/login-particles.js?v=20261206mob1"></script>
-  <script src="/js/login.js?v=20261208auth1"></script>
+  <script src="/js/login.js?v=20261208auth3"></script>
 </body>
 </html>

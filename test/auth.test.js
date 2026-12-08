@@ -62,12 +62,13 @@ async function captcha() {
   const response = await fetch(base + '/api/auth/captcha');
   assert.equal(response.status, 200);
   const body = await response.json();
-  const match = String(body.question || '').match(/(\d+)\s*([+−-])\s*(\d+)/);
-  assert.ok(match, `unexpected captcha question: ${body.question}`);
-  const a = Number(match[1]);
-  const b = Number(match[3]);
-  const answer = match[2] === '+' ? a + b : Math.abs(a - b);
-  return { captchaId: body.id, captchaAnswer: String(answer) };
+  assert.ok(body.id && body.background && body.piece, 'captcha payload missing image fields');
+  assert.ok(Number.isInteger(body.answerX), 'CAPTCHA_DEBUG answerX missing');
+  assert.ok(body.answerX >= 70 && body.answerX <= 185, `unexpected answerX: ${body.answerX}`);
+  const bg = await fetch(base + body.background);
+  assert.equal(bg.status, 200);
+  assert.match(bg.headers.get('content-type') || '', /image\/svg\+xml/);
+  return { captchaId: body.id, captchaAnswer: String(body.answerX) };
 }
 
 async function postRegister(body) {
@@ -94,7 +95,8 @@ test.before(async () => {
       INVITE_REGISTRY_FILE: REGISTRY_FILE,
       INVITE_STATE_FILE: STATE_FILE,
       AI_API_KEY: '',
-      AI_INVITE_CODE: 'legacy-invite-not-used'
+      AI_INVITE_CODE: 'legacy-invite-not-used',
+      CAPTCHA_DEBUG: '1'
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -215,6 +217,19 @@ test('不填邀请码注册赠送 15 点，人机验证必填', async () => {
   assert.equal(response.status, 201);
   const body = await response.json();
   assert.equal(body.usage.credits, 15);
+});
+
+test('滑块位置偏差过大时拒绝注册', async () => {
+  const challenge = await captcha();
+  const response = await post('/api/auth/register', {
+    username: '滑块错误',
+    password: 'family-pass-x',
+    clientId: CLIENT,
+    captchaId: challenge.captchaId,
+    captchaAnswer: String(Number(challenge.captchaAnswer) + 40)
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, 'captcha_invalid');
 });
 
 test('登录后可兑换邀请码并累加额度', async () => {
