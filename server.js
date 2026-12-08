@@ -90,6 +90,7 @@ const cheapHits = new Map();                                  // ip -> { n, rese
 const outHits = new Map();                                    // ip -> { n, reset }（出网接口）
 const inviteFails = new Map();                                // ip -> { n, reset, lockedUntil }（邀请码爆破防护）
 const authHits = new Map();                                   // ip -> { n, reset }（登录/注册限流）
+const captchas = new Map();                                   // id -> { answer, expires }（注册人机验证）
 // 仅信任来自本机 nginx 的代理头（remoteAddress 不可伪造）；直连请求一律忽略伪造头，防绕过限流/锁定
 const TRUSTED_PROXY = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const IP_RE = /^[0-9a-fA-F:.]{2,45}$/;                          // 代理头格式校验：防止任意字符串撑爆 Map 键空间
@@ -147,6 +148,7 @@ setInterval(() => {
   for (const [k, v] of outHits) if (now > v.reset) outHits.delete(k);
   for (const [k, v] of inviteFails) if (now > v.reset && now > (v.lockedUntil || 0)) inviteFails.delete(k);
   for (const [k, v] of authHits) if (now > v.reset) authHits.delete(k);
+  for (const [k, v] of captchas) if (now > v.expires) captchas.delete(k);
   sweepJobFiles();
 }, 5 * 60 * 1000).unref();
 
@@ -588,6 +590,7 @@ const AUTH_MSG = {
     username_chars: '用户名只能包含中文、字母、数字、下划线和连字符',
     password_required: '请输入密码', password_length: '密码需为 8-128 位',
     username_taken: '该用户名已被注册', invite_invalid: '邀请码无效或已被使用',
+    captcha_invalid: '人机验证未通过，请重新验证', login_required: '请先登录',
     login_failed: '用户名或密码错误', client_id: '客户端标识无效，请刷新页面重试',
     rate_limited: '尝试过于频繁，请稍后再试', bad_json: '请求格式错误',
     body_too_large: '请求内容过大', server_error: '服务器错误'
@@ -597,6 +600,7 @@ const AUTH_MSG = {
     username_chars: 'Username may only contain letters, numbers, Chinese characters, _ and -',
     password_required: 'Password is required', password_length: 'Password must be 8-128 characters',
     username_taken: 'That username is already registered', invite_invalid: 'Invalid or already used invite code',
+    captcha_invalid: 'Human verification failed — please try again', login_required: 'Please sign in first',
     login_failed: 'Incorrect username or password', client_id: 'Invalid client id — please refresh and try again',
     rate_limited: 'Too many attempts — please try again later', bad_json: 'Invalid request body',
     body_too_large: 'Request body is too large', server_error: 'Server error'
@@ -800,6 +804,21 @@ function sendPacked(res, entry) {
 /** REST 接口总入口：按路径分发并统一错误处理 */
 async function handleApi(req, res, pathname) {
   /* ---------------- 账户：注册 / 登录 / 登出 / 当前用户 ---------------- */
+  if (pathname === '/api/auth/captcha' && req.method === 'GET') {
+    let a = 1 + crypto.randomInt(0, 9);
+    let b = 1 + crypto.randomInt(0, 9);
+    const plus = crypto.randomInt(0, 2) === 0 || a === b;
+    if (!plus && a < b) [a, b] = [b, a];
+    const answer = plus ? a + b : a - b;
+    const id = crypto.randomBytes(12).toString('hex');
+    captchas.set(id, { answer: String(answer), expires: Date.now() + 5 * 60 * 1000 });
+    return sendJson(res, 200, {
+      ok: true,
+      id,
+      question: `${a} ${plus ? '+' : '−'} ${b}`
+    });
+  }
+
   if (pathname === '/api/auth/register' && req.method === 'POST') {
     const ip = clientIp(req);
     const g = bucket(authHits, ip, AUTH.windowMs);
@@ -819,9 +838,18 @@ async function handleApi(req, res, pathname) {
     if (usernameError) return sendAuthError(res, req, usernameError, 400);
     const passwordError = accounts.validatePassword(body && body.password);
     if (passwordError) return sendAuthError(res, req, passwordError, 400);
+    const captchaId = String((body && body.captchaId) || '');
+    const captcha = captchas.get(captchaId);
+    captchas.delete(captchaId);
+    if (!captcha || captcha.expires < Date.now() || String((body && body.captchaAnswer) || '').trim() !== captcha.answer) {
+      return sendAuthError(res, req, 'captcha_invalid', 400);
+    }
     const code = inviteCodes.normalizeCode(body && body.inviteCode);
-    const entry = inviteCodes.find(code);
-    if (!entry || inviteCodes.isUsed(entry.hash)) return sendAuthError(res, req, 'invite_invalid', 400);
+    let entry = null;
+    if (code) {
+      entry = inviteCodes.find(code);
+      if (!entry || inviteCodes.isUsed(entry.hash)) return sendAuthError(res, req, 'invite_invalid', 400);
+    }
     if (accounts.findByUsername(username)) return sendAuthError(res, req, 'username_taken', 409);
     let user;
     try {
@@ -832,17 +860,19 @@ async function handleApi(req, res, pathname) {
       const status = message === 'username_taken' ? 409 : (known ? 400 : 500);
       return sendAuthError(res, req, known ? message : 'server_error', status);
     }
-    const consumed = inviteCodes.consume(code, user.id);
-    if (!consumed.ok) {
-      accounts.deleteUser(user.id);
-      return sendAuthError(res, req, 'invite_invalid', 400);
-    }
-    try {
-      credits.grant(user.id, consumed.credits, 'gr_' + entry.hash);
-    } catch (error) {
-      inviteCodes.release(code, user.id);
-      accounts.deleteUser(user.id);
-      return sendAuthError(res, req, 'server_error', 500);
+    if (entry) {
+      const consumed = inviteCodes.consume(code, user.id);
+      if (!consumed.ok) {
+        accounts.deleteUser(user.id);
+        return sendAuthError(res, req, 'invite_invalid', 400);
+      }
+      try {
+        credits.grant(user.id, consumed.credits, 'gr_' + entry.hash);
+      } catch (error) {
+        inviteCodes.release(code, user.id);
+        accounts.deleteUser(user.id);
+        return sendAuthError(res, req, 'server_error', 500);
+      }
     }
     g.n = 0; authHits.set(ip, g);
     return sendAuthSuccess(res, req, user, clientId, 201);
@@ -865,6 +895,35 @@ async function handleApi(req, res, pathname) {
     const clientId = requestClientId(body, req);
     g.n = 0; authHits.set(ip, g);
     return sendAuthSuccess(res, req, user, clientId);
+  }
+
+  if (pathname === '/api/auth/redeem' && req.method === 'POST') {
+    const user = accounts.fromRequest(req);
+    if (!user) return sendAuthError(res, req, 'login_required', 401);
+    const ip = clientIp(req);
+    const g = bucket(authHits, ip, AUTH.windowMs);
+    if (g.n >= AUTH.max) return sendAuthError(res, req, 'rate_limited', 429);
+    g.n++;
+    authHits.set(ip, g);
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, 8 * 1024));
+    } catch (error) {
+      return sendAuthError(res, req, error && error.statusCode === 413 ? 'body_too_large' : 'bad_json', error && error.statusCode === 413 ? 413 : 400);
+    }
+    const code = inviteCodes.normalizeCode(body && body.inviteCode);
+    const entry = code ? inviteCodes.find(code) : null;
+    if (!entry || inviteCodes.isUsed(entry.hash)) return sendAuthError(res, req, 'invite_invalid', 400);
+    const consumed = inviteCodes.consume(code, user.id);
+    if (!consumed.ok) return sendAuthError(res, req, 'invite_invalid', 400);
+    try {
+      credits.grant(user.id, consumed.credits, 'gr_' + entry.hash);
+    } catch (error) {
+      inviteCodes.release(code, user.id);
+      return sendAuthError(res, req, 'server_error', 500);
+    }
+    g.n = 0; authHits.set(ip, g);
+    return sendJson(res, 200, { ok: true, added: consumed.credits, usage: credits.getStatus(user.id) });
   }
 
   if (pathname === '/api/auth/logout' && req.method === 'POST') {

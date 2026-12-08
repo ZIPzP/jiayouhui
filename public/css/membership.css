@@ -1,4 +1,4 @@
-﻿body.membership-page {
+body.membership-page {
   background:
     radial-gradient(ellipse at 16% 8%, rgba(13, 148, 136, .28), transparent 56%),
     radial-gradient(ellipse at 86% 82%, rgba(249, 115, 22, .18), transparent 52%),
@@ -128,6 +128,59 @@
 .membership-usage a {
   color: var(--primary-dark);
   font-weight: 700;
+}
+
+.membership-redeem {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(13, 148, 136, .16);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .52);
+}
+
+.membership-redeem-label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--primary-dark);
+  font-size: .8rem;
+  font-weight: 800;
+}
+
+.membership-redeem-row {
+  display: flex;
+  gap: 8px;
+}
+
+.membership-redeem-row input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(16, 58, 54, .16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .82);
+  color: var(--ink);
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.membership-redeem-row input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, .12);
+}
+
+.membership-redeem-row .btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 20px;
+}
+
+.membership-redeem-status {
+  min-height: 18px;
+  margin: 7px 0 0;
+  color: var(--ink-soft);
+  font-size: .8rem;
 }
 
 .membership-section-title {

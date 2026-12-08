@@ -24,6 +24,40 @@
     }
   }
   const clientId = loadClientId();
+  let captchaId = '';
+
+  async function loadCaptcha() {
+    const question = $('#captchaQuestion');
+    const answer = $('#registerCaptcha');
+    if (!question || !answer) return;
+    question.textContent = '…';
+    answer.value = '';
+    captchaId = '';
+    try {
+      const response = await fetch('/api/auth/captcha', { headers: { Accept: 'application/json' } });
+      const data = await response.json();
+      if (!response.ok || !data || !data.id) throw new Error('captcha');
+      captchaId = String(data.id);
+      question.textContent = String(data.question || '').replace(/\?$/, '').trim() + ' = ?';
+    } catch {
+      question.textContent = '—';
+    }
+  }
+
+  function updateRegisterReward() {
+    const button = $('#registerSubmit');
+    const invite = $('#registerInvite');
+    if (!button || !invite) return;
+    const hasCode = invite.value.trim().length > 0;
+    const zh = hasCode ? '创建账户，领取 300 点' : '创建账户，领取 15 点';
+    const en = hasCode ? 'Create account · 300 credits' : 'Create account · 15 credits';
+    const label = button.querySelector('span[data-zh]');
+    if (label) {
+      label.dataset.zh = zh;
+      label.dataset.en = en;
+      label.textContent = tx(zh, en);
+    }
+  }
 
   function applyLang() {
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
@@ -59,14 +93,19 @@
   }
 
   function resetGuestWorkspace() {
-    const keys = [
-      'jyh_plan_draft', 'jyh_plan_history_v2', 'jyh_last_plan_v2',
-      'jyh_last_pack', 'jyh_last_pack_demo', 'jyh_trip_history_v1',
-      'jyh_draw_history', 'jyh_map_poi_cache_v2'
+    const activeKeys = [
+      'jyh_plan_draft', 'jyh_last_plan_v2', 'jyh_last_pack',
+      'jyh_last_pack_demo', 'jyh_map_poi_cache_v2'
     ];
-    for (const key of keys) {
+    for (const key of activeKeys) {
       try { localStorage.removeItem(key); } catch { /* ignore */ }
       try { sessionStorage.removeItem(key); } catch { /* ignore */ }
+    }
+    for (const key of ['jyh_plan_history_v2', 'jyh_trip_history_v1', 'jyh_draw_history', 'jyh_view_history_v1']) {
+      try {
+        const rows = JSON.parse(localStorage.getItem(key) || '[]');
+        if (Array.isArray(rows)) localStorage.setItem(key, JSON.stringify(rows.slice(0, 3)));
+      } catch { /* ignore */ }
     }
     try {
       const ai = JSON.parse(localStorage.getItem('jyh_ai') || '{}') || {};
@@ -152,6 +191,10 @@
     $('#registerForm').hidden = login;
     $('#tabLogin').classList.toggle('active', login);
     $('#tabRegister').classList.toggle('active', !login);
+    if (!login) {
+      updateRegisterReward();
+      if (!captchaId) loadCaptcha();
+    }
     $('#tabLogin').setAttribute('aria-selected', String(login));
     $('#tabRegister').setAttribute('aria-selected', String(!login));
     const title = $('#authTitle');
@@ -170,6 +213,8 @@
     $('#tabLogin')?.addEventListener('click', () => showTab('login'));
     $('#tabRegister')?.addEventListener('click', () => showTab('register'));
     $$('[data-switch]').forEach((button) => button.addEventListener('click', () => showTab(button.dataset.switch)));
+    $('#registerInvite')?.addEventListener('input', updateRegisterReward);
+    $('#captchaRefresh')?.addEventListener('click', loadCaptcha);
     $$('[data-toggle-password]').forEach((button) => {
       button.addEventListener('click', () => {
         const input = document.getElementById(button.dataset.togglePassword);
@@ -220,13 +265,14 @@
       const username = $('#registerUsername').value.trim();
       const password = $('#registerPassword').value;
       const confirm = $('#registerConfirm').value;
-      if (!inviteCode) return showError('registerError', tx('请输入邀请码。', 'Please enter your invite code.'));
+      const captchaAnswer = $('#registerCaptcha').value.trim();
+      if (!captchaId || !captchaAnswer) return showError('registerError', tx('请完成人机验证。', 'Please complete the human check.'));
       if (username.length < 3 || username.length > 24) return showError('registerError', tx('用户名需为 3-24 个字符。', 'Username must be 3-24 characters.'));
       if (password.length < 8) return showError('registerError', tx('密码至少 8 位。', 'Password must be at least 8 characters.'));
       if (password !== confirm) return showError('registerError', tx('两次输入的密码不一致。', 'The passwords do not match.'));
       setLoading(registerForm, true, '正在创建账户…', 'Creating account…');
       try {
-        const data = await request('/api/auth/register', { inviteCode, username, password, clientId });
+        const data = await request('/api/auth/register', { inviteCode, username, password, clientId, captchaId, captchaAnswer });
         storeToken(data);
         clearGuestFlag();
         const button = registerForm.querySelector('.auth-submit');
@@ -235,6 +281,7 @@
       } catch (error) {
         showError('registerError', error.message);
         setLoading(registerForm, false);
+        if (error && error.code === 'captcha_invalid') loadCaptcha();
       }
     });
   }

@@ -343,6 +343,39 @@ button.back-home { font-family: inherit; line-height: 1; }
 
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 
+.captcha-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.captcha-question {
+  min-width: 96px;
+  height: 49px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(13, 148, 136, .35);
+  background: rgba(240, 253, 250, .9);
+  color: #0f766e;
+  font-weight: 800;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.captcha-refresh {
+  height: 49px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(16, 58, 54, .14);
+  background: rgba(255, 255, 255, .7);
+  color: #405651;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.captcha-refresh:hover { border-color: rgba(13, 148, 136, .35); color: #0f766e; }
+@media (max-width: 420px) {
+  .captcha-row { grid-template-columns: 1fr 92px; }
+  .captcha-refresh { grid-column: 1 / -1; height: 38px; }
+}
+
 .password-wrap { position: relative; display: block; }
 .password-wrap input { padding-right: 54px; }
 .password-toggle {

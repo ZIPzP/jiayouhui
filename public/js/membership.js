@@ -5,11 +5,16 @@
   const status = document.getElementById('membershipStatus');
   const button = document.getElementById('membershipIntent');
   const usageText = document.getElementById('membershipUsageText');
+  const redeemCode = document.getElementById('redeemCode');
+  const redeemBtn = document.getElementById('redeemBtn');
+  const redeemStatus = document.getElementById('redeemStatus');
+  let currentUser = null;
 
   function renderUsage() {
     if (!usageText) return;
     const account = window.app && window.app.state && window.app.state.account;
     const usage = window.app && window.app.state && window.app.state.aiUsage;
+    currentUser = account || null;
     if (!account) {
       usageText.textContent = '';
       const link = document.createElement('a');
@@ -43,6 +48,48 @@
     if (window.app && typeof window.app.toast === 'function') window.app.toast(message);
   }
 
+  async function redeemInvite() {
+    const code = String(redeemCode && redeemCode.value || '').trim();
+    if (!currentUser) {
+      if (redeemStatus) redeemStatus.textContent = '请先登录后再兑换邀请码。';
+      return;
+    }
+    if (!code) {
+      if (redeemStatus) redeemStatus.textContent = '请输入邀请码。';
+      return;
+    }
+    if (redeemBtn) redeemBtn.disabled = true;
+    if (redeemStatus) redeemStatus.textContent = '正在兑换…';
+    try {
+      const response = await fetch('/api/auth/redeem', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-client-id': (window.app && window.app.state && window.app.state.clientId) || ''
+        },
+        body: JSON.stringify({ inviteCode: code })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(data.error || '兑换失败，请稍后重试。');
+        error.code = data.code || '';
+        throw error;
+      }
+      if (redeemStatus) redeemStatus.textContent = `兑换成功，账户增加 ${data.added || 0} 点。`;
+      if (redeemCode) redeemCode.value = '';
+      if (window.app && typeof window.app.refreshAccount === 'function') await window.app.refreshAccount();
+      renderUsage();
+    } catch (error) {
+      if (redeemStatus) redeemStatus.textContent = error.message || '兑换失败，请稍后重试。';
+    } finally {
+      if (redeemBtn) redeemBtn.disabled = false;
+    }
+  }
+
   button?.addEventListener('click', recordIntent);
+  redeemBtn?.addEventListener('click', redeemInvite);
+  redeemCode?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); redeemInvite(); }
+  });
   loadUsage();
 })();

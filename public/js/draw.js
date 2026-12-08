@@ -33,7 +33,8 @@
   function saveDraw(d) {
     const arr = loadDraws();
     arr.unshift({ id: d.id, name: d.name, emoji: d.emoji || '🏡', accent: d.accent || '#0f766e', ts: Date.now() });
-    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, 8))); } catch (e) {}
+    const cap = window.app && typeof window.app.isGuest === 'function' && window.app.isGuest() ? 3 : 8;
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, cap))); } catch (e) {}
   }
   function renderRecent() {
     const box = document.getElementById('drawRecent');

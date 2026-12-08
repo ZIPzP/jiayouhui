@@ -248,16 +248,25 @@
     return data;
   }
   const TRIP_HISTORY_KEY = 'jyh_trip_history_v1';
+  function isGuest() {
+    try {
+      if (sessionStorage.getItem('jyh_guest') === '2') return true;
+      return /(?:^|;\s*)jyh_guest=2(?:;|$)/.test(document.cookie || '');
+    } catch {
+      return false;
+    }
+  }
   function loadTripHistory() {
     try {
       const rows = JSON.parse(localStorage.getItem(TRIP_HISTORY_KEY) || '[]');
-      return Array.isArray(rows) ? rows.filter((row) => row && row.id && row.title).slice(0, 50) : [];
+      return Array.isArray(rows) ? rows.filter((row) => row && row.id && row.title).slice(0, isGuest() ? 3 : 50) : [];
     } catch {
       return [];
     }
   }
   function saveTripHistory(rows) {
-    try { localStorage.setItem(TRIP_HISTORY_KEY, JSON.stringify(rows.slice(0, 50))); } catch { /* ignore */ }
+    const cap = isGuest() ? 3 : 50;
+    try { localStorage.setItem(TRIP_HISTORY_KEY, JSON.stringify(rows.slice(0, cap))); } catch { /* ignore */ }
   }
   function recordTrip(vals, result) {
     if (!vals || !result || !Array.isArray(result.days) || !result.days.length) return null;
@@ -538,7 +547,7 @@
           </div>
           <div id="aiServerStatus" class="ai-server-status" hidden></div>
           <div id="aiUsageStatus" class="ai-server-status form-hint" hidden></div>
-          <a id="aiRechargeLink" class="btn btn-ghost" href="/profile.html#billing" hidden style="margin:4px 0 10px;width:100%">查看额度与充值</a>
+          <a id="aiRechargeLink" class="btn btn-ghost" href="/membership.html" hidden style="margin:4px 0 10px;width:100%">查看额度与充值</a>
           <div class="form-group" id="aiKeyGroup">
             <label class="form-label" for="ai-key">API Key</label>
             <input id="ai-key" type="password" class="input" placeholder="sk-..." autocomplete="off" />
@@ -1376,7 +1385,7 @@
   }
 
   window.__jyhImgFallback = imgFallback;
-  window.app = { state, api, esc, toast, $, $$, imgFallback, setBg, updateAiHints, pollJob, normCity, findCityInList, cityAutocomplete, saveAsImage, saveAsImageParts, saveAsWord, aiPayload, resolveCity, cityKey, loadTripHistory, recordTrip, clearTripHistory, refreshAccount, setAccountUI };
+  window.app = { state, api, esc, toast, $, $$, imgFallback, setBg, updateAiHints, pollJob, normCity, findCityInList, cityAutocomplete, saveAsImage, saveAsImageParts, saveAsWord, aiPayload, resolveCity, cityKey, isGuest, loadTripHistory, recordTrip, clearTripHistory, refreshAccount, setAccountUI };
 
   window.addEventListener('pageshow', (event) => {
     if (!event.persisted || state.account) return;

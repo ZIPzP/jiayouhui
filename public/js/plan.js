@@ -446,7 +446,10 @@
   const HIST_KEY = 'jyh_plan_history_v2';
   const HIST_MAX = 20;
   function loadHistory() { try { const a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function saveHistory(arr) { try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, HIST_MAX))); } catch (e) {} }
+  function saveHistory(arr) {
+    const cap = window.app && typeof window.app.isGuest === 'function' && window.app.isGuest() ? 3 : HIST_MAX;
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, cap))); } catch (e) {}
+  }
   function saveHistoryEntry(d) {
     const entry = { ts: Date.now(), ...d };
     const signature = [d.dest || '', d.origin || '', d.start || '', d.end || ''].join('|');

@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0D9488" />
-  <link rel="stylesheet" href="/css/login.css?v=20261206aurora1" />
+  <link rel="stylesheet" href="/css/login.css?v=20261208auth1" />
 </head>
 <body>
   <div class="auth-page">
@@ -55,13 +55,21 @@
           </label>
           <p class="form-error" id="loginError" role="alert" hidden></p>
           <button class="auth-submit" id="loginSubmit" type="submit"><span data-zh="登录" data-en="Sign in">登录</span><span aria-hidden="true">→</span></button>
-          <p class="auth-switch"><span data-zh="还没有账户？" data-en="New here?">还没有账户？</span><button type="button" data-switch="register" data-zh="用邀请码注册" data-en="Register with an invite code">用邀请码注册</button></p>
+          <p class="auth-switch"><span data-zh="还没有账户？" data-en="New here?">还没有账户？</span><button type="button" data-switch="register" data-zh="注册新账户" data-en="Create an account">注册新账户</button></p>
         </form>
 
         <form class="auth-form" id="registerForm" novalidate hidden>
           <label class="field">
-            <span class="field-label" data-zh="邀请码" data-en="Invite code">邀请码</span>
+            <span class="field-label" data-zh="邀请码（可选，额外 300 点）" data-en="Invite code (optional, +300 credits)">邀请码（可选，额外 300 点）</span>
             <input id="registerInvite" name="inviteCode" type="text" autocomplete="off" spellcheck="false" maxlength="8" placeholder="JYH00001" data-zh-placeholder="例如：JYH00001" data-en-placeholder="e.g. JYH00001" />
+          </label>
+          <label class="field">
+            <span class="field-label" data-zh="人机验证" data-en="Human check">人机验证</span>
+            <span class="captcha-row">
+              <span id="captchaQuestion" class="captcha-question">—</span>
+              <input id="registerCaptcha" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="答案" data-zh-placeholder="答案" data-en-placeholder="Answer" />
+              <button id="captchaRefresh" class="captcha-refresh" type="button" aria-label="换一题" data-zh="换一题" data-en="New">换一题</button>
+            </span>
           </label>
           <label class="field">
             <span class="field-label" data-zh="用户名" data-en="Username">用户名</span>
@@ -81,7 +89,7 @@
             </label>
           </div>
           <p class="form-error" id="registerError" role="alert" hidden></p>
-          <button class="auth-submit" id="registerSubmit" type="submit"><span data-zh="创建账户，领取 300 点" data-en="Create account · 300 credits">创建账户，领取 300 点</span><span aria-hidden="true">→</span></button>
+          <button class="auth-submit" id="registerSubmit" type="submit"><span data-zh="创建账户，领取 15 点" data-en="Create account · 15 credits">创建账户，领取 15 点</span><span aria-hidden="true">→</span></button>
           <p class="auth-switch"><span data-zh="已有账户？" data-en="Already registered?">已有账户？</span><button type="button" data-switch="login" data-zh="直接登录" data-en="Sign in">直接登录</button></p>
         </form>
 
@@ -97,13 +105,13 @@
         <p class="auth-modal-privacy" data-zh="本站不会保存你的个人隐私，且已完成备案。"
            data-en="Your privacy is protected, and this site is registered.">本站不会保存你的个人隐私，且已完成备案。</p>
         <div class="auth-modal-actions">
-          <button class="auth-modal-secondary" id="tryNowRegister" type="button" data-zh="用邀请码注册" data-en="Register with a code">用邀请码注册</button>
+          <button class="auth-modal-secondary" id="tryNowRegister" type="button" data-zh="注册新账户" data-en="Create an account">注册新账户</button>
           <button class="auth-modal-primary" id="tryNowContinue" type="button" data-zh="继续体验" data-en="Continue">继续体验</button>
         </div>
       </div>
     </div>
   </div>
   <script src="/js/login-particles.js?v=20261206mob1"></script>
-  <script src="/js/login.js?v=20261205particles7"></script>
+  <script src="/js/login.js?v=20261208auth1"></script>
 </body>
 </html>
