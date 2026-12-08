@@ -940,7 +940,7 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-    const palette = [[255, 255, 255], [255, 224, 168], [153, 246, 228]];
+    const palette = [[13, 148, 136], [217, 119, 6], [255, 255, 255], [20, 184, 166]];
     let width = 0;
     let height = 0;
     let dpr = 1;
@@ -955,11 +955,14 @@
         y: rand(0, height),
         vx: rand(-0.08, 0.08),
         vy: rand(-0.34, -0.1),
-        r: rand(0.8, 2.4),
-        alpha: rand(0.24, 0.62),
+        r: rand(1.8, 3.8),
+        alpha: rand(0.35, 0.78),
         phase: rand(0, Math.PI * 2),
         depth: rand(0.35, 1.2),
-        color: palette[Math.random() < 0.2 ? 1 : (Math.random() < 0.3 ? 2 : 0)]
+        color: (() => {
+          const pick = Math.random();
+          return pick < 0.42 ? palette[0] : (pick < 0.68 ? palette[1] : (pick < 0.84 ? palette[3] : palette[2]));
+        })()
       };
     }
 
@@ -971,7 +974,7 @@
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = window.innerWidth > 900 ? 48 : 26;
+      const count = window.innerWidth > 900 ? 72 : 36;
       particles = Array.from({ length: count }, makeParticle);
     }
 
@@ -984,7 +987,7 @@
         ctx.globalAlpha = p.alpha * twinkle;
         ctx.fillStyle = `rgb(${p.color[0]}, ${p.color[1]}, ${p.color[2]})`;
         ctx.shadowColor = `rgba(${p.color[0]}, ${p.color[1]}, ${p.color[2]}, .7)`;
-        ctx.shadowBlur = 7;
+        ctx.shadowBlur = 10;
         ctx.beginPath();
         ctx.arc(p.x + parallaxX * p.depth, p.y + parallaxY * p.depth, p.r, 0, Math.PI * 2);
         ctx.fill();
