@@ -2491,3 +2491,8 @@ body.plan-workspace-mode .dpw-map {
 @media (prefers-reduced-motion: reduce) {
   .hero::after, .hero-desktop::after { animation: none; opacity: 0; }
 }
+
+@media (min-width: 901px) {
+  body.draw-mobile-page { overflow-x: hidden; }
+  body.draw-mobile-page .btn-start-desktop { display: none; }
+}
