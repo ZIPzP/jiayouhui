@@ -127,9 +127,30 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
 
 /* ---------- Hero ---------- */
 .hero { position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: calc(var(--nav-h) + 40px) 20px 80px; color: #fff; overflow: hidden; }
+.hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.hero-ambient {
+  position: absolute;
+  inset: -22%;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side at 24% 30%, rgba(45, 212, 191, .42), transparent 72%),
+    radial-gradient(closest-side at 78% 70%, rgba(249, 115, 22, .26), transparent 72%),
+    radial-gradient(closest-side at 60% 20%, rgba(255, 255, 255, .16), transparent 68%);
+  filter: blur(38px);
+  animation: heroAmbient 20s ease-in-out infinite alternate;
+}
+@keyframes heroAmbient {
+  from { transform: translate3d(-2%, -1%, 0) scale(1) rotate(-3deg); }
+  to { transform: translate3d(2%, 1%, 0) scale(1.08) rotate(3deg); }
+}
+@media (max-width: 900px), (prefers-reduced-motion: reduce) {
+  .hero-ambient { animation: none; opacity: .7; }
+}
+.hero-content { position: relative; z-index: 3; }
 .hero-bg { position: absolute; inset: 0; background-size: cover; background-position: center; transition: background-image .6s ease; }
 .hero-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,.55) 0%, rgba(15,23,42,.35) 45%, rgba(15,23,42,.72) 100%); }
-.hero-content { position: relative; z-index: 2; max-width: 860px; width: 100%; text-align: center; }
+.hero-content { position: relative; z-index: 3; max-width: 860px; width: 100%; text-align: center; }
 .hero-eyebrow { display: inline-block; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35); padding: 6px 16px; border-radius: 999px; font-size: .95rem; letter-spacing: 2px; margin-bottom: 18px; }
 /* 英文标题不要沿用中文的强制换行，否则会出现单独一行的 "kids" */
 html[lang="en"] .hero-title br,
@@ -717,7 +738,7 @@ html.elderly .nav-drawer .nav-links a { padding: 18px 22px; font-size: 1.15rem; 
     background: linear-gradient(180deg, #FFFBF5 0%, #E6F7F5 100%);
     padding: 110px 40px 90px;
   }
-  .hd-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 70px; }
+  .hd-inner { position: relative; z-index: 3; max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 70px; }
   .hd-left { flex: 1; max-width: 580px; }
   .hd-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(13,148,136,.1); color: #0D9488; font-weight: 600; font-size: calc(14px * var(--elder-text-scale, 1)); padding: 7px 16px; border-radius: 20px; }
   .hd-dot { width: 8px; height: 8px; border-radius: 50%; background: #0D9488; }
@@ -2449,4 +2470,24 @@ body.plan-workspace-mode .dpw-map {
   body.packing-page .packing-layout .result-body {
     display: block !important;
   }
+}
+
+/* 首屏缓慢掠过的光带，贴合旅行与自然主题 */
+.hero::after,
+.hero-desktop::after {
+  content: "";
+  position: absolute;
+  inset: -35% -25%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .18) 47%, rgba(255, 255, 255, .04) 53%, transparent 62%);
+  transform: translateX(-72%) rotate(7deg);
+  animation: heroSheen 13s ease-in-out infinite;
+}
+@keyframes heroSheen {
+  0%, 58% { transform: translateX(-72%) rotate(7deg); }
+  82%, 100% { transform: translateX(72%) rotate(7deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero::after, .hero-desktop::after { animation: none; opacity: 0; }
 }

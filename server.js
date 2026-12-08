@@ -22,6 +22,7 @@ const rag = require('./lib/rag');
 const credits = require('./lib/credits');
 const accounts = require('./lib/accounts');
 const inviteCodes = require('./lib/invite-codes');
+const discoveryNews = require('./lib/discovery-news');
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -1054,6 +1055,12 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, hotDataCache.payload);
   }
 
+  // GET /api/discovery/news —— 发现页文旅资讯（每周采集，缓存读取）
+  if (pathname === '/api/discovery/news' && req.method === 'GET') {
+    if (!allowCheap(req)) return sendJson(res, 429, { error: MSG(reqLang(req)).rateLimited });
+    return sendJson(res, 200, { ok: true, ...discoveryNews.getNews() });
+  }
+
   // GET /api/travel-search?q=xxx —— 本地无结果时使用 Tavily 免费额度补充全网文旅文章
   if (pathname === '/api/travel-search' && req.method === 'GET') {
     const q = new URL(req.url, 'http://localhost').searchParams;
@@ -1789,6 +1796,20 @@ if (process.env.SHUTDOWN_TEST_MODE === '1' && typeof process.send === 'function'
 }
 
 recoverInterruptedJobs();
+
+// 发现页文旅资讯：启动后检查一次，之后每 7 天刷新。缓存写入 data/discovery-news.json。
+const DISCOVERY_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+if (process.env.DISCOVERY_NEWS_AUTO !== '0') {
+  const warmTimer = setTimeout(() => {
+    discoveryNews.refresh().catch((error) => console.error('[discovery-news]', error && error.message));
+  }, 20000);
+  warmTimer.unref();
+  const discoveryTimer = setInterval(() => {
+    discoveryNews.refresh({ force: true }).catch((error) => console.error('[discovery-news]', error && error.message));
+  }, DISCOVERY_REFRESH_MS);
+  discoveryTimer.unref();
+}
+
 const port = Number(process.env.PORT || config.port || 3000);
 const host = process.env.HOST || '0.0.0.0';
 server.listen(port, host, () => {

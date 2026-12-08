@@ -402,11 +402,22 @@
     const list = document.getElementById('discKnowledgeList');
     if (!list) return;
     try {
-      const response = await fetch('/data/discovery-knowledge.json?v=20261102c', {
-        headers: { Accept: 'application/json' }
-      });
-      if (!response.ok) throw new Error('knowledge request failed');
-      const data = await response.json();
+      let data = null;
+      try {
+        const live = await fetch('/api/discovery/news', {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store'
+        });
+        if (live.ok) data = await live.json();
+      } catch (e) { /* 接口失败时回退到静态数据 */ }
+      if (!data || !Array.isArray(data.items) || !data.items.length) {
+        const response = await fetch('/data/discovery-knowledge.json', {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('knowledge request failed');
+        data = await response.json();
+      }
       state.knowledge = Array.isArray(data.items) ? data.items.slice(0, 18) : [];
       renderKnowledge();
     } catch (e) {
