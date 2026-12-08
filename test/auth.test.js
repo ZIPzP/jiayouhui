@@ -62,13 +62,10 @@ async function captcha() {
   const response = await fetch(base + '/api/auth/captcha');
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.ok(body.id && body.background && body.piece, 'captcha payload missing image fields');
-  assert.ok(Number.isInteger(body.answerX), 'CAPTCHA_DEBUG answerX missing');
-  assert.ok(body.answerX >= 70 && body.answerX <= 185, `unexpected answerX: ${body.answerX}`);
-  const bg = await fetch(base + body.background);
-  assert.equal(bg.status, 200);
-  assert.match(bg.headers.get('content-type') || '', /image\/svg\+xml/);
-  return { captchaId: body.id, captchaAnswer: String(body.answerX) };
+  assert.ok(body.id, 'captcha payload missing id');
+  assert.equal(body.answerX, undefined, 'captcha must not expose the answer');
+  assert.equal(body.background, undefined, 'simple slider has no image payload');
+  return { captchaId: body.id, captchaAnswer: 'end' };
 }
 
 async function postRegister(body) {
@@ -95,8 +92,7 @@ test.before(async () => {
       INVITE_REGISTRY_FILE: REGISTRY_FILE,
       INVITE_STATE_FILE: STATE_FILE,
       AI_API_KEY: '',
-      AI_INVITE_CODE: 'legacy-invite-not-used',
-      CAPTCHA_DEBUG: '1'
+      AI_INVITE_CODE: 'legacy-invite-not-used'
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -219,14 +215,14 @@ test('不填邀请码注册赠送 15 点，人机验证必填', async () => {
   assert.equal(body.usage.credits, 15);
 });
 
-test('滑块位置偏差过大时拒绝注册', async () => {
+test('滑块未到最右侧时拒绝注册', async () => {
   const challenge = await captcha();
   const response = await post('/api/auth/register', {
     username: '滑块错误',
     password: 'family-pass-x',
     clientId: CLIENT,
     captchaId: challenge.captchaId,
-    captchaAnswer: String(Number(challenge.captchaAnswer) + 40)
+    captchaAnswer: 'middle'
   });
   assert.equal(response.status, 400);
   assert.equal((await response.json()).code, 'captcha_invalid');

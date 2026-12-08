@@ -801,86 +801,13 @@ function sendPacked(res, entry) {
   res.end(entry.body);
 }
 
-const CAPTCHA_IMAGES = [
-  '/images/hangzhou/hl-3.jpg',
-  '/images/chengdu/gallery-2.jpg',
-  '/images/suzhou/hl-1.jpg',
-  '/images/lijiang/hl-2.jpg',
-  '/images/beijing/hl-1.jpg',
-  '/images/dalian/gallery-3.jpg'
-];
-const CAPTCHA_W = 320;
-const CAPTCHA_H = 180;
-const CAPTCHA_PIECE = 64;
-
-function captchaOrigin(req) {
-  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
-    || (req.socket.encrypted ? 'https' : 'http');
-  const host = String(req.headers.host || 'localhost').replace(/[^A-Za-z0-9.:-]/g, '');
-  return `${proto === 'https' ? 'https' : 'http'}://${host || 'localhost'}`;
-}
-
-function captchaSvg(req, challenge, kind) {
-  const origin = captchaOrigin(req);
-  const image = `${origin}${challenge.image}`;
-  const x = challenge.x;
-  const y = challenge.y;
-  const s = CAPTCHA_PIECE;
-  if (kind === 'piece') {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">
-<defs><clipPath id="p"><rect width="${s}" height="${s}" rx="9"/></clipPath></defs>
-<g clip-path="url(#p)"><image href="${image}" x="${-x}" y="${-y}" width="${CAPTCHA_W}" height="${CAPTCHA_H}" preserveAspectRatio="xMidYMid slice"/></g>
-<rect x="1" y="1" width="${s - 2}" height="${s - 2}" rx="8" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2"/>
-</svg>`;
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CAPTCHA_W}" height="${CAPTCHA_H}" viewBox="0 0 ${CAPTCHA_W} ${CAPTCHA_H}">
-<defs><mask id="hole"><rect width="${CAPTCHA_W}" height="${CAPTCHA_H}" fill="white"/><rect x="${x}" y="${y}" width="${s}" height="${s}" rx="9" fill="black"/></mask></defs>
-<image href="${image}" width="${CAPTCHA_W}" height="${CAPTCHA_H}" preserveAspectRatio="xMidYMid slice" mask="url(#hole)"/>
-<rect x="${x + 1}" y="${y + 1}" width="${s - 2}" height="${s - 2}" rx="8" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2"/>
-</svg>`;
-}
-
 /** REST 接口总入口：按路径分发并统一错误处理 */
 async function handleApi(req, res, pathname) {
   /* ---------------- 账户：注册 / 登录 / 登出 / 当前用户 ---------------- */
   if (pathname === '/api/auth/captcha' && req.method === 'GET') {
     const id = crypto.randomBytes(12).toString('hex');
-    const x = 70 + crypto.randomInt(0, CAPTCHA_W - CAPTCHA_PIECE - 140);
-    const y = 24 + crypto.randomInt(0, CAPTCHA_H - CAPTCHA_PIECE - 48);
-    captchas.set(id, {
-      x, y, expires: Date.now() + 5 * 60 * 1000,
-      image: CAPTCHA_IMAGES[crypto.randomInt(0, CAPTCHA_IMAGES.length)]
-    });
-    const payload = {
-      ok: true,
-      id,
-      background: `/api/auth/captcha/image?id=${id}&kind=bg`,
-      piece: `/api/auth/captcha/image?id=${id}&kind=piece`,
-      width: CAPTCHA_W,
-      height: CAPTCHA_H,
-      pieceSize: CAPTCHA_PIECE,
-      pieceTop: y,
-      trackWidth: CAPTCHA_W - CAPTCHA_PIECE
-    };
-    if (process.env.CAPTCHA_DEBUG === '1') payload.answerX = x;
-    return sendJson(res, 200, payload);
-  }
-
-  if (pathname === '/api/auth/captcha/image' && req.method === 'GET') {
-    const url = new URL(req.url, 'http://localhost');
-    const challenge = captchas.get(String(url.searchParams.get('id') || ''));
-    const kind = String(url.searchParams.get('kind') || '');
-    if (!challenge || challenge.expires < Date.now() || (kind !== 'bg' && kind !== 'piece')) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end('Not found');
-    }
-    const svg = captchaSvg(req, challenge, kind);
-    res.writeHead(200, {
-      'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff'
-    });
-    return res.end(svg);
+    captchas.set(id, { expires: Date.now() + 5 * 60 * 1000 });
+    return sendJson(res, 200, { ok: true, id, expiresIn: 300 });
   }
 
   if (pathname === '/api/auth/register' && req.method === 'POST') {
@@ -905,8 +832,7 @@ async function handleApi(req, res, pathname) {
     const captchaId = String((body && body.captchaId) || '');
     const captcha = captchas.get(captchaId);
     captchas.delete(captchaId);
-    const captchaAnswer = Number(body && body.captchaAnswer);
-    if (!captcha || captcha.expires < Date.now() || !Number.isFinite(captchaAnswer) || Math.abs(captchaAnswer - captcha.x) > 6) {
+    if (!captcha || captcha.expires < Date.now() || String((body && body.captchaAnswer) || '') !== 'end') {
       return sendAuthError(res, req, 'captcha_invalid', 400);
     }
     const code = inviteCodes.normalizeCode(body && body.inviteCode);
