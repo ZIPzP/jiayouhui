@@ -3,9 +3,9 @@
   const DAY_COLORS = ['#0d9488', '#f97316', '#2563eb', '#9333ea', '#dc2626', '#0891b2', '#65a30d', '#c2410c', '#7c3aed', '#db2777'];
   const TYPE_EN = { '主题': 'Theme', '行程': 'Itinerary', '餐饮': 'Food', '自由活动': 'Free time', '交通': 'Transit' };
   const FOOD_SUFFIX = /(农家菜馆|农家菜|餐厅|饭店|餐馆|酒楼|菜馆|面馆|粉店|米线|食府|饭馆|餐吧|食肆|烧烤店|串串店|火锅店|小吃店|茶馆|咖啡馆|农家乐|斋)$/;
-  const GENERIC = /^(抵达|返回|返程|入住|退房|早餐|午餐|晚餐|自由活动|休息|出发|前往|市区|酒店|民宿|客栈|附近|当地|美食|城市漫步|市区漫步|夜景|行程结束|收拾行李|办理入住|回酒店|逛市区)$/;
-  const GENERIC_PREFIX = /^(抵达|返回|返程|入住|退房|出发|前往|自由活动|休息|收拾行李|办理入住|回酒店|逛市区|市区|夜景|附近|当地|美食|特色晚餐|享用早餐|就近午餐|整理行李)/;
-  const GENERIC_MEAL_PLACE = /^(就近|附近|周边|当地|市区|城区|特色|简餐|随便|自行)(?:吃|用|用餐|就餐|解决|午餐|晚餐)?$/;
+  const GENERIC = /^(抵达|返回|返程|入住|退房|早餐|午餐|晚餐|自由活动|休息|出发|前往|市区|酒店|民宿|客栈|附近|当地|美食|城市漫步|市区漫步|夜景|行程结束|收拾行李|办理入住|回酒店|逛市区|途中简餐|沿途简餐|服务区简餐)$/;
+  const GENERIC_PREFIX = /^(抵达|返回|返程|入住|退房|出发|前往|自由活动|休息|收拾行李|办理入住|回酒店|逛市区|市区|夜景|附近|当地|美食|特色晚餐|享用早餐|就近午餐|整理行李|途中简餐|沿途简餐|服务区简餐)/;
+  const GENERIC_MEAL_PLACE = /^(就近|附近|周边|当地|市区|城区|特色|简餐|随便|自行|途中|沿途|服务区)(?:吃|用|用餐|就餐|解决|午餐|晚餐|简餐)?$/;
   let amapPromise = null;
   let map = null;
   let infoWindow = null;
@@ -58,6 +58,10 @@
     s = s.split(/[，,。；;:：\/、→]|->/)[0].trim();
     // 从「玉龙雪山乘大索道」「丽江古城石板路」这类描述中取地点主体
     s = s.replace(/(.{1,})(乘|登|住|感受|品尝|享用|前往|到达|游览|体验|漫步|慢逛|参观|打卡|拍照|游船|游园|高原湖泊|湖泊|小桥流水|湿地观鸟|骑马划船|特色客栈|特色晚餐).*$/, '$1').trim();
+    if (/(?:出发|启程|离开)$/.test(s)) return '';
+    if (/[与和及、]$/.test(s)) return '';
+    if (/(老街|步行街|美食街|小吃街)/.test(s) && s.length >= 6) return '';
+    if (/(途中简餐|沿途简餐|服务区简餐)/.test(s)) return '';
     if (s.length > 18) s = s.slice(0, 18);
     if (!s || GENERIC.test(s) || GENERIC_ONLY.test(s) || GENERIC_MEAL_PLACE.test(s) || (GENERIC_PREFIX.test(s) && s.length < 20)) return '';
     return s;
@@ -81,7 +85,9 @@
         const kind = (meal || enMeal || foodPlace) ? '餐饮' : (type || '行程');
         const foodSpecific = !!(mealName && (FOOD_SUFFIX.test(mealName) || /(街|巷|村|镇|广场|楼|店|斋)/.test(mealName)));
         const transportText = /(乘高铁|乘火车|高铁|动车|航班|飞机|机场|车站|南站|东站|西站|北站|乘车|自驾|大巴)/.test(raw);
-        const stationMatch = raw.match(/([\u4e00-\u9fa5A-Za-z]{2,12}(?:南站|东站|西站|北站|站|机场))/);
+        const hubMatches = [...raw.split(/[；;。]/)[0].matchAll(/([\u4e00-\u9fa5A-Za-z]{2,12}(?:南站|东站|西站|北站|站|机场))(?!路)/g)]
+          .map((match) => match[1].replace(/^(?:从|到|在|前往|抵达|乘|坐|飞往|飞至|高铁|动车|火车|航班|飞机|去)+/, '').trim())
+          .filter((hub) => hub && !/^(?:出发机场|到达机场|机场|机场路)$/.test(hub) && !/区机场$/.test(hub));
         const push = (kw, k, specific = foodSpecific) => {
           if (!kw) return;
           const key = kw.toLowerCase();
@@ -105,9 +111,8 @@
             }
             return;
           }
-          if (transportText && stationMatch) {
-            const station = stationMatch[1].replace(/^(?:乘|坐|从|到|在|前往|抵达|高铁|动车|火车|航班|飞机|去)+/, '').trim();
-            push(keywordFrom(station), '交通');
+          if (transportText && hubMatches.length) {
+            hubMatches.slice(0, 4).forEach((hub) => push(hub, '交通'));
             return;
           }
           if (transportText) {
@@ -186,8 +191,12 @@
             return;
           }
           if (state !== 'complete') return resolve(null);
-          const pois = (result && result.poiList && result.poiList.pois) || [];
-          if (!pois.length) return resolve(null);
+          const rawPois = (result && result.poiList && result.poiList.pois) || [];
+          if (!rawPois.length) return resolve(null);
+          const parsed = kind === '交通'
+            ? rawPois.filter((poi) => !/公交站|地铁站|停车场|大巴|专线/.test(poi.name || ''))
+            : rawPois;
+          const pois = parsed.length ? parsed : rawPois;
           const best = pois
             .map((poi) => ({ poi, score: scorePoi(poi, keyword, city, kind) }))
             .sort((a, b) => b.score - a.score)[0];
@@ -264,8 +273,32 @@
       localStorage.setItem(POI_CACHE_KEY, JSON.stringify(cache));
     } catch (e) { /* localStorage 不可用时忽略 */ }
   }
+  function geocodePlace(AMap, keyword) {
+    return new Promise((resolve) => {
+      AMap.plugin(['AMap.Geocoder'], () => {
+        const geocoder = new AMap.Geocoder({ city: '' });
+        geocoder.getLocation(keyword, (state, result) => {
+          const geo = state === 'complete' && result && result.geocodes && result.geocodes[0];
+          const loc = geo && geo.location;
+          if (!loc) return resolve(null);
+          const lng = Number(loc.lng);
+          const lat = Number(loc.lat);
+          if (!Number.isFinite(lng) || !Number.isFinite(lat)) return resolve(null);
+          resolve({ name: geo.formattedAddress || keyword, address: geo.formattedAddress || '', lng, lat, typecode: '交通枢纽' });
+        });
+      });
+    });
+  }
+
   async function searchPlaceWithFallbacks(AMap, city, keyword, kind) {
-    if (/^(乘|坐|搭|乘坐)|乘高铁|乘火车|高铁|动车|航班|飞机|^机场$/.test(keyword)) return null;
+    if (/^(乘|坐|搭|乘坐)/.test(keyword)) return null;
+    if (kind === '交通' || /机场$|站$/.test(keyword)) {
+      const globalPoi = await searchPlace(AMap, '', keyword, kind);
+      if (globalPoi) return globalPoi;
+      const geo = await geocodePlace(AMap, keyword);
+      if (geo) return geo;
+      return null;
+    }
     let poi = await searchPlace(AMap, city, keyword, kind);
     if (poi) return poi;
     let fallback = keyword;
@@ -612,6 +645,7 @@
       const seenApprox = new Set();
       const approxCandidates = unlocated.filter((item) => {
         if (!centers[clean(item.city) || city]) return false;
+        if (item.type === '交通') return false;
         if (item.type === '餐饮' && !item.foodSpecific) return false;
         const key = (clean(item.city) || city) + '|' + clean(item.keyword).toLowerCase();
         if (seenApprox.has(key)) return false;

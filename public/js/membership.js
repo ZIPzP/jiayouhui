@@ -7,8 +7,26 @@
   const usageText = document.getElementById('membershipUsageText');
   const redeemCode = document.getElementById('redeemCode');
   const redeemBtn = document.getElementById('redeemBtn');
+  const redeemToggle = document.getElementById('redeemToggle');
+  const redeemPanel = document.getElementById('redeemPanel');
   const redeemStatus = document.getElementById('redeemStatus');
   let currentUser = null;
+
+  function clearStrayRedeemValue() {
+    if (!redeemCode) return;
+    const value = String(redeemCode.value || '').trim().toUpperCase();
+    if (value && !/^JYH\d{5}$/.test(value)) redeemCode.value = '';
+  }
+
+  function setRedeemOpen(open) {
+    if (!redeemPanel || !redeemToggle) return;
+    redeemPanel.hidden = !open;
+    redeemToggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      clearStrayRedeemValue();
+      redeemCode?.focus();
+    }
+  }
 
   function renderUsage() {
     if (!usageText) return;
@@ -88,8 +106,14 @@
 
   button?.addEventListener('click', recordIntent);
   redeemBtn?.addEventListener('click', redeemInvite);
+  redeemToggle?.addEventListener('click', () => {
+    setRedeemOpen(!redeemPanel || redeemPanel.hidden);
+  });
+  redeemCode?.addEventListener('focus', clearStrayRedeemValue);
   redeemCode?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') { event.preventDefault(); redeemInvite(); }
   });
+  window.addEventListener('pageshow', clearStrayRedeemValue);
   loadUsage();
+  window.setTimeout(clearStrayRedeemValue, 500);
 })();

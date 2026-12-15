@@ -354,3 +354,20 @@ test('图片资源路径都指向 public/images 下的实际文件', () => {
   }
   assert.deepEqual(missing.slice(0, 5), [], '存在缺失的图片文件');
 });
+
+/* ---------- 途经城市与机场/车站具体信息 ---------- */
+test('三亚到南宁途经行程写明机场全称且不使用泛化地点', () => {
+  const list = require('../data/destinations.json').destinations;
+  const sanya = list.find((d) => d.name === '三亚');
+  assert.ok(sanya, '应存在三亚目的地');
+  const plan = planner.rulePlan({
+    destination: sanya, origin: '北京', returnDest: '', startDate: '2026-12-20',
+    days: 5, transport: '飞机', travelTime: '上午', elderly: 2, adults: 2, children: 1,
+    dietary: ['无特别忌口'], budget: '舒适型', pace: '轻松慢游', accommodation: '连锁酒店',
+    interests: [], notes: '', waypoints: ['南宁']
+  }, 'zh');
+  const text = JSON.stringify(plan);
+  assert.match(text, /三亚凤凰国际机场/);
+  assert.match(text, /南宁吴圩国际机场/);
+  assert.doesNotMatch(text, /南宁老街|途中简餐/);
+});

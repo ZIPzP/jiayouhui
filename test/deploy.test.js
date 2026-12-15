@@ -92,6 +92,31 @@ test('发布脚本成功更新并在冒烟失败时恢复完整旧版本', () =>
   assert.equal(fs.readFileSync(path.join(app, 'logs', 'out.log'), 'utf8'), 'keep-log');
 });
 
+test('发布时保留服务器已采集的发现页缓存', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'jyh-deploy-cache-'));
+  const app = path.join(temp, 'app');
+  const release = path.join(temp, 'release');
+  const backup = path.join(temp, 'backups');
+  const archive = path.join(temp, 'release.tar.gz');
+  fs.mkdirSync(path.join(app, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'data', 'discovery-news.json'), '{"server":"collected"}');
+  makeRelease(release, 'release-1');
+  fs.mkdirSync(path.join(release, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(release, 'data', 'discovery-news.json'), '{"seed":"stale"}');
+  run(BASH, ['-c', 'tar --force-local -czf "$1" -C "$2" .', '_', bashPath(archive), bashPath(release)]);
+
+  const script = path.join(ROOT, 'deploy', 'release.sh');
+  run(BASH, [bashPath(script), bashPath(archive), bashPath(app), 'test-app'], {
+    env: {
+      DEPLOY_BACKUP_ROOT: bashPath(backup),
+      DEPLOY_RESTART_COMMAND: 'true',
+      DEPLOY_SMOKE_COMMAND: 'true',
+      DEPLOY_REVISION: 'release-1-sha'
+    }
+  });
+  assert.equal(fs.readFileSync(path.join(app, 'data', 'discovery-news.json'), 'utf8'), '{"server":"collected"}');
+});
+
 test('正式与测试工作流使用独立发布包和上传目录，且不取消执行中的部署', () => {
   const prod = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8');
   const testWorkflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'deploy-test.yml'), 'utf8');
