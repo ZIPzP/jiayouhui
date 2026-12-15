@@ -1066,13 +1066,33 @@
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.max(36, Math.min(84, Math.round((width * height) / 18000)));
+      const dense = document.body.classList.contains('packing-page');
+      const count = Math.max(60, Math.min(dense ? 180 : 130, Math.round((width * height) / (dense ? 7000 : 10000))));
       particles = Array.from({ length: count }, makeParticle);
       canvas.dataset.particles = String(count);
     }
 
     function draw() {
       ctx.clearRect(0, 0, width, height);
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1;
+      for (let i = 0; i < particles.length; i++) {
+        const a = particles[i];
+        for (let j = i + 1; j < particles.length; j++) {
+          const b = particles[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 118) {
+            ctx.globalAlpha = (1 - distance / 118) * 0.15;
+            ctx.strokeStyle = 'rgb(13, 148, 136)';
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
       for (const p of particles) {
         const twinkle = 0.72 + 0.28 * Math.sin(last * 0.0012 + p.phase);
         ctx.globalAlpha = p.alpha * twinkle;

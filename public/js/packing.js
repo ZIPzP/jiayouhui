@@ -532,7 +532,7 @@
     const groupHtml = groupEntries.map(([cat, rows], gi) => {
       const done = rows.filter(({ it }) => isChecked(vals, it.name)).length;
       return `
-      <div class="check-group" data-check-group="${gi}">
+      <div class="check-group" data-reveal data-check-group="${gi}">
         <h4><span>${app.esc(cat)}</span><span class="group-progress" data-group-progress="${gi}">${done} / ${rows.length}</span></h4>
         ${rows.map(({ it, index }) => `
           <label class="check-item" data-name="${app.esc(it.name)}" data-item-index="${index}">
@@ -575,7 +575,7 @@
       </div>
       ${data.aiError ? `<p class="form-hint" style="color:var(--danger)">${uiEn ? 'AI failed — using the built-in packing list: ' : 'AI 调用失败，已自动使用内置清单：'}${app.esc(data.aiError)}</p>` : ''}
       <div class="packing-dashboard">
-        <section class="packing-progress-card" aria-label="${tx('行前打包进度', 'Packing progress')}">
+        <section class="packing-progress-card" data-reveal aria-label="${tx('行前打包进度', 'Packing progress')}">
           <div class="packing-section-head">
             <h4>${tx('行前打包进度', 'Packing progress')}</h4>
             <span data-pack-pending>${pendingCount ? tx('还有 ' + pendingCount + ' 件没收好', pendingCount + ' items left') : tx('全部收好', 'All packed')}</span>
@@ -585,7 +585,7 @@
           <p class="packing-progress-copy" data-pack-copy>${tx('已经收好 ' + packedCount + ' 件，还有 ' + pendingCount + ' 件待确认。', packedCount + ' packed, ' + pendingCount + ' left to check.')}</p>
           <div class="packing-category-progress">${categoryProgressHtml}</div>
         </section>
-        <aside class="packing-priority-card" aria-label="${tx('优先带好', 'Priority items')}">
+        <aside class="packing-priority-card" data-reveal aria-label="${tx('优先带好', 'Priority items')}">
           <div class="packing-section-head">
             <h4>${tx('优先带好', 'Priority items')}</h4>
             <span>${priorityItems.length} ${tx('项', 'items')}</span>
@@ -594,15 +594,15 @@
           ${priorityHtml}
         </aside>
       </div>
-      <section class="packing-list-panel">
+      <section class="packing-list-panel" data-reveal>
         <div class="packing-list-head">
           <h4>${tx('家庭打包清单', 'Family packing list')}</h4>
           <span>${items.length} ${tx('件物品', 'items')}</span>
         </div>
         ${groupHtml}
       </section>
-      <div class="packing-weather-reminder" id="packingWeatherReminder" hidden></div>
-      <div class="packing-notes">
+      <div class="packing-weather-reminder" id="packingWeatherReminder" data-reveal hidden></div>
+      <div class="packing-notes" data-reveal>
         <div class="tips-box"><strong>${tx('出行贴士', 'Travel tips')}</strong><ul>${tips}</ul></div>
         <div class="result-actions">
           <button class="btn btn-primary" type="button" data-print>${tx('打印 / 存为 PDF', 'Print / Save as PDF')}</button>

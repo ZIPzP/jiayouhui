@@ -262,6 +262,8 @@ body.packing-page:not(.packing-linked-plan) #packing { padding-bottom: 0; }
 .result-card { padding: 28px; min-height: 420px; }
 .result-empty { text-align: center; color: var(--ink-soft); padding: 80px 20px; }
 .result-empty-icon { font-size: 3.2rem; margin-bottom: 14px; }
+.result-empty-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.result-empty-actions .btn { text-decoration: none; }
 .result-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .result-head h3 { font-size: 1.3rem; color: var(--primary-dark); }
 .provider-tag { font-size: .8rem; background: var(--primary-light); color: var(--primary-dark); padding: 4px 12px; border-radius: 999px; font-weight: 700; }
@@ -1206,7 +1208,7 @@ html.js [data-reveal].in { opacity: 1; transform: none; }
 /* 尊重系统"减少动态"：关闭所有动画 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  html.js [data-reveal] { opacity: 1 !important; transform: none !important; }
+  html.js [data-reveal] { opacity: 1 !important; transform: none !important; filter: none !important; }
   .bg-fx, body::before { display: none !important; }
 }
 
@@ -1574,8 +1576,35 @@ html.elderly .tt-emoji { animation: none; }
 /* ===== 手机端性能与滚动体验修复 ===== */
 /* 1) 手机端关闭重动画背景（极光/光斑/粒子=持续重绘导致卡顿），桌面端保留 */
 @media (max-width: 900px) { .bg-fx { display: none !important; } }
-/* 2) 滚动入场只淡入：去掉上移+模糊（底部内容不再位移/双重闪动，杜绝到底回弹） */
-html.js [data-reveal] { transform: none !important; filter: none !important; }
+/* 2) 滚动入场：保留轻微位移/缩放/模糊的显现，但避免回弹 */
+html.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(28px) scale(.985);
+  filter: blur(7px);
+  transition: opacity .62s ease, transform .62s cubic-bezier(.22,.68,.28,1), filter .62s ease;
+  will-change: opacity, transform;
+}
+html.js [data-reveal].in {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+html.js .packing-progress-card[data-reveal]:not(.in),
+html.js .packing-priority-card[data-reveal]:not(.in),
+html.js .packing-list-panel[data-reveal]:not(.in),
+html.js .packing-notes[data-reveal]:not(.in),
+html.js .check-group[data-reveal]:not(.in) {
+  transform: translateY(26px) scale(.985) !important;
+  filter: blur(7px) !important;
+}
+html.js .packing-progress-card[data-reveal].in,
+html.js .packing-priority-card[data-reveal].in,
+html.js .packing-list-panel[data-reveal].in,
+html.js .packing-notes[data-reveal].in,
+html.js .check-group[data-reveal].in {
+  transform: translateY(0) scale(1) !important;
+  filter: blur(0) !important;
+}
 /* 3) 防橡皮筋回弹（手机端滚到底部自动弹回） */
 html, body { overscroll-behavior: none; }
 

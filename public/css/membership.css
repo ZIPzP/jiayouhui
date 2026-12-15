@@ -1,3 +1,9 @@
+@property --plan-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 body.membership-page {
   background:
     radial-gradient(ellipse at 16% 8%, rgba(13, 148, 136, .28), transparent 56%),
@@ -47,7 +53,7 @@ body.membership-page {
 .membership-card {
   position: relative;
   isolation: isolate;
-  width: min(780px, 100%);
+  width: min(1040px, 100%);
   padding: clamp(22px, 2.6vw, 32px);
   overflow: hidden;
   border: 1px solid rgba(153, 246, 228, .34);
@@ -149,9 +155,9 @@ body.membership-gold .membership-card::before {
 
 .membership-workbench {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   align-items: start;
-  gap: 24px;
+  gap: 22px;
 }
 
 .membership-side {
@@ -293,8 +299,8 @@ body.membership-gold .membership-card::before {
 
 .plan-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .membership-card .plan-option {
@@ -302,78 +308,144 @@ body.membership-gold .membership-card::before {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 4px;
-  min-height: 92px;
+  gap: 8px;
+  min-height: 224px;
   margin: 0;
-  padding: 11px 10px;
-  border: 1px solid var(--line, #e5e7eb);
-  border-radius: 13px;
-  background: rgba(255, 255, 255, .46);
+  padding: 18px 15px 14px;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(11, 28, 26, .97), rgba(7, 18, 17, .96));
+  color: #f8fafc;
   cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+
+.membership-card .plan-option::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--plan-angle), transparent 0 30%, rgba(45, 212, 191, .8) 42%, rgba(251, 191, 36, .78) 50%, transparent 62% 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: .5;
+  animation: planEdge 5.5s linear infinite;
+  transition: opacity .35s ease;
+  pointer-events: none;
+}
+
+.membership-card .plan-option > *,
+.membership-card .plan-option::after {
+  position: relative;
+  z-index: 1;
+}
+
+.membership-card .plan-option:hover::before,
+.membership-card .plan-option:has(input:checked)::before {
+  opacity: 1;
+}
+
+.membership-card .plan-option:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 22px 48px rgba(2, 15, 14, .32);
 }
 
 .membership-card .plan-option:has(input:checked) {
-  border-color: var(--primary, #0f766e);
-  background: #edf7f4;
+  border-color: rgba(253, 230, 138, .72);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, .24), 0 20px 42px rgba(92, 57, 6, .26);
 }
 
 .membership-card .plan-option.plan-featured {
-  border-color: rgba(13, 148, 136, .5);
-  background: linear-gradient(180deg, rgba(237, 247, 244, .96), rgba(255, 255, 255, .62));
+  border-color: rgba(251, 191, 36, .55);
 }
 
 .membership-card .plan-option input {
   position: absolute;
-  top: 10px;
-  right: 9px;
+  top: 14px;
+  right: 13px;
   width: 16px;
   height: 16px;
-  accent-color: var(--primary, #0f766e);
+  accent-color: #fbbf24;
 }
 
 .plan-badge {
   position: absolute;
-  top: -8px;
-  left: 10px;
-  padding: 2px 7px;
+  top: 12px;
+  left: 14px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: var(--primary, #0f766e);
-  color: #fff;
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  color: #2a1600;
   font-size: .62rem;
   font-weight: 800;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .membership-card .plan-copy {
   display: grid;
-  gap: 2px;
-  padding-right: 18px;
+  gap: 4px;
+  padding-top: 22px;
+  padding-right: 8px;
 }
 
 .membership-card .plan-copy strong {
-  font-size: .82rem;
+  color: #f8fafc;
+  font-size: .88rem;
   font-weight: 700;
   line-height: 1.4;
 }
 
 .membership-card .plan-copy small {
-  color: var(--ink-soft);
-  font-size: .7rem;
-  line-height: 1.4;
+  color: rgba(203, 213, 225, .78);
+  font-size: .68rem;
+  line-height: 1.45;
 }
 
 .membership-card .plan-price {
   margin-top: auto;
-  color: var(--ink-soft);
-  font-size: .68rem;
+  color: rgba(203, 213, 225, .78);
+  font-size: .64rem;
   white-space: nowrap;
 }
 
 .membership-card .plan-price strong {
-  color: var(--ink);
-  font-size: 1.08rem;
-  font-weight: 700;
+  color: #f8fafc;
+  font-size: 1.62rem;
+  font-weight: 800;
+  letter-spacing: -.03em;
   font-variant-numeric: tabular-nums;
+}
+
+.membership-card .plan-option::after {
+  content: "选择此方案";
+  display: block;
+  margin-top: 6px;
+  padding: 7px 6px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .07);
+  color: #e2e8f0;
+  text-align: center;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.membership-card .plan-option:has(input:checked)::after {
+  content: "已选择";
+  border-color: transparent;
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  color: #2a1600;
+}
+
+@keyframes planEdge {
+  to { --plan-angle: 360deg; }
 }
 
 .membership-actions {
@@ -404,6 +476,17 @@ body.membership-gold .membership-card::before {
   line-height: 1.55;
 }
 
+@media (max-width: 960px) {
+  .membership-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
   .membership-stage {
     padding: calc(var(--nav-h) + 20px) 14px 36px;
@@ -428,7 +511,7 @@ body.membership-gold .membership-card::before {
   }
 
   .membership-card .plan-option {
-    min-height: 76px;
+    min-height: 196px;
   }
 
   .membership-actions .btn {

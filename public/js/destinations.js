@@ -100,10 +100,12 @@
     if (next <= prev) return;
     updateMoreBtn(items);
     const frag = document.createDocumentFragment();
-    items.slice(prev, next).forEach((d) => {
+    items.slice(prev, next).forEach((d, index) => {
       const tmp = document.createElement('div');
       tmp.innerHTML = cardHtml(d).trim();
-      frag.appendChild(tmp.firstChild);
+      const card = tmp.firstChild;
+      card.style.animationDelay = (index * 0.07).toFixed(2) + 's';
+      frag.appendChild(card);
     });
     grid.appendChild(frag);
     items.slice(prev, next).forEach(bindCover);

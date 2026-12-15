@@ -167,6 +167,31 @@ test('AI 打包清单与攻略为空时降级且不标记成功', async (t) => {
   assert.match(guide.aiError, /结构不完整/);
 });
 
+test('AI 打包清单兼容 list 与 title/type 字段', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.7 });
+  ai.chat = async () => JSON.stringify({ list: [{ title: '护照', type: '证件' }, { item: '充电器' }] });
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+  const pack = await recommend.recommend({
+    destination: DEST,
+    month: 11,
+    durationDays: 3,
+    durationLabel: '3 天',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    interests: [],
+    mode: '简略',
+    notes: '',
+    tripContext: null
+  }, { lang: 'zh' });
+  assert.equal(pack.provider, 'ai');
+  assert.deepEqual(pack.items.map((item) => item.name), ['护照', '充电器']);
+  assert.equal(pack.items[0].category, '证件');
+  assert.equal(pack.items[1].category, '其他');
+});
+
 test('局部修改只替换目标天，未指定天保持原样', async (t) => {
   const oldGetSettings = ai.getSettings;
   const oldChat = ai.chat;
