@@ -82,3 +82,9 @@
 - 凤凰：an old building with a wooden door and window — https://images.unsplash.com/photo-1701153873188-be41833219a1
 - 香格里拉：a view of a city with mountains in the background — https://images.unsplash.com/photo-1672735952864-c6b0e9c4029e
 - 凤凰：a large building with balconies and balconies on it — https://images.unsplash.com/photo-1705628078563-14043307d002
+
+## 南宁（真实景点图片，2026-12）
+- 青秀山：龙象塔航拍 — https://ts4.mm.bing.net/th?id=OIP.j1bhM5VsHMHhFnpNeSvjbAHaFj&pid=15.1
+- 三街两巷：金狮巷历史街区 — https://static.gxrb.com.cn/image/uploadpic/20241022/859b33d8d808c39498506ba562dc0b88.jpeg
+- 广西民族博物馆：博物馆主体建筑 — https://ts3.mm.bing.net/th?id=OIP.n_pVbjJsO1JKlp5UgcKaAAHaEr&pid=15.1
+- 南湖公园：南湖湖景 — https://am.zdmimg.com/202412/04/674fcbaa98a1a6423.jpg_e1080.jpg

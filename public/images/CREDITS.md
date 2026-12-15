@@ -20,3 +20,11 @@
 - **九寨沟（画廊2）**：九寨沟湖水与森林 — https://images.unsplash.com/photo-1646215670550-a09db4f28239
 - **九寨沟（画廊3）**：九寨沟溪流穿行森林 — https://images.unsplash.com/photo-1635772512104-98695c3a73f1
 - **九寨沟（封面）**：九寨沟翠绿湖水与森林 — https://images.unsplash.com/photo-1694565176775-ec282698b5e9
+
+## 南宁
+
+- **南宁（封面）**：南宁城市天际线，Pexels 图片 38225961，作者 Jaqor Q.I. — https://images.pexels.com/photos/38225961/pexels-photo-38225961.jpeg
+- **南宁·青秀山（亮点）**：青秀山龙象塔，去哪儿攻略图片（经 Bing 图片缩略图）— https://ts4.mm.bing.net/th?id=OIP.j1bhM5VsHMHhFnpNeSvjbAHaFj&pid=15.1
+- **南宁·三街两巷（亮点）**：金狮巷历史街区，广西日报图片 — https://static.gxrb.com.cn/image/uploadpic/20241022/859b33d8d808c39498506ba562dc0b88.jpeg
+- **南宁·广西民族博物馆（亮点）**：广西民族博物馆主体建筑，新浪新闻《30秒看广西｜广西民族博物馆：民族文化瑰宝放异彩》图片（经 Bing 图片缩略图）— https://ts3.mm.bing.net/th?id=OIP.n_pVbjJsO1JKlp5UgcKaAAHaEr&pid=15.1
+- **南宁·南湖公园（亮点）**：南湖公园湖景，什么值得买文章图片（已裁切）— https://am.zdmimg.com/202412/04/674fcbaa98a1a6423.jpg_e1080.jpg
