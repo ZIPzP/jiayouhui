@@ -96,6 +96,7 @@
           .filter((hub) => hub && !/^(?:出发机场|到达机场|机场|机场路)$/.test(hub) && !/区机场$/.test(hub));
         const push = (kw, k, specific = foodSpecific) => {
           if (!kw) return;
+          if (/^从/.test(kw) && /(?:站|机场)$/.test(kw)) kw = kw.replace(/^从/, '');
           if (/^南宁机场$/.test(kw)) kw = '南宁吴圩国际机场';
           if (/^三亚机场$/.test(kw)) kw = '三亚凤凰国际机场';
           if (k !== '餐饮' && (kw === dayCityName || /^(?:周边|附近|市区|城区|市中心|市内)$/.test(kw) || /^(?:.{2,8})(?:市区|城区|市中心)$/.test(kw))) return;
@@ -702,6 +703,7 @@
       mapped.forEach((item, index) => {
         const poiName = clean(item.poi.name || '');
         if (/(?:市区|城区|市中心)$/.test(poiName)) return;
+        if (/周边$|附近$/.test(poiName)) return;
         if (/^[\u4e00-\u9fa5]{2,4}市$/.test(poiName)) return;
         if (/^(?:[\u4e00-\u9fa5]{2,8})(?:省|自治区)[\u4e00-\u9fa5]{2,4}市$/.test(poiName)) return;
         const position = [item.poi.lng, item.poi.lat];
@@ -722,7 +724,7 @@
         const isTransit = item.type === '交通';
         const marker = new AMap.Marker({
           position,
-          title: (item.keyword && /机场$/.test(item.keyword)) ? item.keyword : item.poi.name,
+          title: (item.keyword && /机场$|站$/.test(item.keyword)) ? item.keyword : item.poi.name,
           content: `<div class="plan-map-pin${isApprox ? ' approx' : ''}${isFood ? ' food' : ''}${isFree ? ' free' : ''}${isTransit ? ' transit' : ''}" style="--c:${item.color}">${isApprox ? '≈' : (isTransit ? '🚄' : (isFree ? '☕' : (isFood ? '🍜' : item.day)))}</div>`,
           offset: new AMap.Pixel(-13, -13),
           label: { content: `<span class="plan-map-label">D${item.day} · ${typeLabel}</span>`, direction: 'top' }
