@@ -7,6 +7,7 @@ body.membership-page {
 
 .membership-stage {
   position: relative;
+  z-index: 1;
   isolation: isolate;
   min-height: 100vh;
   display: grid;
@@ -46,8 +47,8 @@ body.membership-page {
 .membership-card {
   position: relative;
   isolation: isolate;
-  width: min(620px, 100%);
-  padding: clamp(20px, 2.4vw, 28px);
+  width: min(780px, 100%);
+  padding: clamp(22px, 2.6vw, 32px);
   overflow: hidden;
   border: 1px solid rgba(153, 246, 228, .34);
   border-radius: 24px;
@@ -56,6 +57,42 @@ body.membership-page {
   box-shadow: 0 26px 70px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .72);
   -webkit-backdrop-filter: blur(22px) saturate(130%);
   backdrop-filter: blur(22px) saturate(130%);
+  transition: border-color .8s ease, box-shadow .8s ease;
+}
+
+.membership-gold-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 28% 24%, rgba(253, 186, 116, .38), transparent 58%),
+    radial-gradient(ellipse at 76% 74%, rgba(251, 191, 36, .32), transparent 56%);
+  opacity: 0;
+  transition: opacity .9s ease;
+}
+
+body.membership-gold .membership-gold-glow { opacity: 1; }
+
+body.membership-gold .membership-stage::before {
+  background: conic-gradient(from 120deg, rgba(251, 191, 36, .62), rgba(253, 224, 71, .22), rgba(251, 146, 60, .5), rgba(251, 191, 36, .62));
+  animation-duration: 9s;
+}
+
+body.membership-gold .membership-stage::after {
+  background: conic-gradient(from 300deg, rgba(251, 146, 60, .52), rgba(251, 191, 36, .5), rgba(254, 240, 138, .22), rgba(251, 146, 60, .52));
+  animation-duration: 11s;
+}
+
+body.membership-gold .membership-card {
+  border-color: rgba(253, 230, 138, .66);
+  box-shadow: 0 26px 84px rgba(245, 158, 11, .24), inset 0 1px 0 rgba(255, 255, 255, .78);
+}
+
+body.membership-gold .membership-card::before {
+  background: conic-gradient(from 40deg, transparent 0 24%, rgba(251, 191, 36, .3) 36%, rgba(253, 224, 71, .22) 46%, transparent 60% 100%);
+  animation-duration: 7s;
+  opacity: .8;
 }
 
 .membership-card::before {
@@ -112,9 +149,9 @@ body.membership-page {
 
 .membership-workbench {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   align-items: start;
-  gap: 18px;
+  gap: 24px;
 }
 
 .membership-side {

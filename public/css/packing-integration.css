@@ -50,6 +50,35 @@ body.packing-page .card {
   backdrop-filter: blur(6px);
 }
 
+.packing-weather-reminder {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid rgba(13, 148, 136, .16);
+  border-radius: 16px;
+  background: rgba(240, 253, 250, .72);
+}
+
+.pwr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pwr-head h4 { margin: 0; font-size: .9rem; }
+.pwr-head span { color: var(--ink-soft); font-size: .72rem; }
+.pwr-grid { display: grid; gap: 10px; }
+.pwr-city { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .72); }
+.pwr-city-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pwr-city-head strong { font-size: .86rem; color: var(--primary-dark, #0f766e); }
+.pwr-role { padding: 2px 7px; border-radius: 999px; background: rgba(13, 148, 136, .1); color: var(--primary-dark, #0f766e); font-size: .66rem; font-weight: 700; }
+.pwr-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.pwr-day { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 8px; background: #f0fdf4; color: var(--ink-soft); font-size: .7rem; white-space: nowrap; }
+.pwr-day b { color: var(--ink); font-size: .68rem; }
+.pwr-day i { font-style: normal; }
+.pwr-advice { margin: 6px 0 0; color: var(--ink); font-size: .74rem; line-height: 1.5; }
+
 body.packing-page .section,
 body.packing-page .site-footer {
   position: relative;

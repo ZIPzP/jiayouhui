@@ -622,6 +622,12 @@ html.elderly .lightbox-nav { width: 64px; height: 64px; font-size: 2.2rem; }
 .weather-forecast { margin: 6px 0 18px; }
 .weather-forecast h3 { font-size: 1.05rem; color: var(--primary-dark); margin-bottom: 10px; }
 .wf-body { min-height: 60px; }
+.dpw-weather-city { margin-bottom: 8px; color: var(--primary-dark, #0f766e); font-size: .82rem; font-weight: 800; }
+.wf-city-block { min-width: 0; }
+.wf-city-block + .wf-city-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(13, 148, 136, .12); }
+.wf-city-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.wf-city-head strong { color: var(--primary-dark, #0f766e); font-size: .88rem; }
+.wf-city-role { padding: 2px 8px; border-radius: 999px; background: rgba(13, 148, 136, .1); color: var(--primary-dark, #0f766e); font-size: .68rem; font-weight: 700; }
 .wf-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; }
 .wf-day { flex: 0 0 84px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 10px 6px; text-align: center; }
 .wf-week { font-weight: 800; font-size: .9rem; color: var(--primary-dark); }

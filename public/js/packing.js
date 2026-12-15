@@ -423,6 +423,78 @@
   function isChecked(vals, name) {
     try { return JSON.parse(localStorage.getItem(checkedKey(vals)) || '[]').includes(name); } catch { return false; }
   }
+  let packingWeatherToken = 0;
+  function packingWeatherCities(vals) {
+    const planVals = (linkedPlan && linkedPlan.vals) || {};
+    const originRaw = String(planVals.origin || '').trim();
+    const originHit = originRaw && app.resolveCity ? app.resolveCity(originRaw) : null;
+    const originName = originRaw ? app.normCity(originHit ? originHit.name : originRaw) : '';
+    const specs = [];
+    const add = (raw, role) => {
+      const value = String(raw || '').trim();
+      if (!value) return;
+      const hit = app.resolveCity ? app.resolveCity(value) : null;
+      const name = app.normCity(hit ? hit.name : value);
+      if (!name || name === originName) return;
+      if (specs.some((item) => item.name === name)) return;
+      const dest = (app.state.destinations || []).find((d) => app.normCity(d.name) === name);
+      specs.push({ name, id: dest && dest.id ? dest.id : null, role });
+    };
+    add(destinationNameFromVals(vals), '目的地');
+    const waypoints = planVals.waypoints;
+    if (Array.isArray(waypoints)) waypoints.forEach((name) => add(name, '途经'));
+    else if (String(waypoints || '').trim()) String(waypoints).split(/[,，、;；\s]+/).forEach((name) => add(name, '途经'));
+    add(planVals.returnDest, '返程');
+    return specs;
+  }
+  function packingWeatherAdvice(days, en) {
+    if (!days.length) return '';
+    const labels = days.map((d) => d.label || '').join(' ');
+    const tmin = Math.min(...days.map((d) => Number(d.tmin)));
+    const tmax = Math.max(...days.map((d) => Number(d.tmax)));
+    const notes = [];
+    if (/雨|雪|雷/.test(labels)) notes.push(en ? 'Bring a folding umbrella and non-slip shoes' : '带折叠伞和防滑鞋');
+    if (tmin <= 8) notes.push(en ? 'Warm layers for cold mornings' : '早晚偏冷，带保暖外套');
+    if (tmax >= 28) notes.push(en ? 'Light clothes and sun protection' : '带轻薄衣物与防晒用品');
+    if (tmax - tmin >= 10) notes.push(en ? 'Large day-night temperature swing' : '昼夜温差大，带一件外套');
+    if (!notes.length) notes.push(en ? 'Comfortable walking shoes for the family' : '备好舒适步行鞋与常用随身用品');
+    return notes.join(en ? '; ' : '；');
+  }
+  async function loadPackingWeather(el, vals) {
+    const box = el.querySelector('#packingWeatherReminder');
+    if (!box) return;
+    const specs = packingWeatherCities(vals);
+    if (specs.length <= 1) { box.hidden = true; return; }
+    const token = ++packingWeatherToken;
+    box.hidden = false;
+    box.innerHTML = `<p class="form-hint">${window.i18n && window.i18n.lang === 'en' ? 'Loading city weather…' : '正在获取行程城市天气…'}</p>`;
+    const start = String((linkedPlan && linkedPlan.vals && linkedPlan.vals.startDate) || '');
+    const end = String((linkedPlan && linkedPlan.vals && linkedPlan.vals.endDate) || '');
+    const en = !!(window.i18n && window.i18n.lang === 'en');
+    const roleLabel = (role) => en ? ({ 目的地: 'Destination', 途经: 'Stop', 返程: 'Return' }[role] || role) : role;
+    const cards = await Promise.all(specs.map(async (spec) => {
+      try {
+        const query = spec.id ? 'id=' + encodeURIComponent(spec.id) : 'city=' + encodeURIComponent(spec.name);
+        const data = await app.api('/api/weather?' + query);
+        let days = data.days || [];
+        if (start && end) {
+          const filtered = days.filter((d) => d.date >= start && d.date <= end);
+          if (filtered.length) days = filtered;
+        }
+        days = days.slice(0, 7);
+        const dayHtml = days.map((d) => `<span class="pwr-day" title="${app.esc(d.label || '')}"><b>${app.esc(String(d.date || '').slice(5))}</b><i>${d.icon || ''}</i>${d.tmin}°~${d.tmax}°</span>`).join('');
+        return `<article class="pwr-city" data-city="${app.esc(spec.name)}">
+          <div class="pwr-city-head"><strong>${app.esc(spec.name)}</strong><span class="pwr-role">${app.esc(roleLabel(spec.role))}</span></div>
+          <div class="pwr-days">${dayHtml || `<span class="form-hint">${en ? 'No forecast for these dates yet.' : '所选日期暂无预报。'}</span>`}</div>
+          <p class="pwr-advice">${app.esc(packingWeatherAdvice(days, en))}</p>
+        </article>`;
+      } catch (e) {
+        return `<article class="pwr-city" data-city="${app.esc(spec.name)}"><div class="pwr-city-head"><strong>${app.esc(spec.name)}</strong><span class="pwr-role">${app.esc(roleLabel(spec.role))}</span></div><p class="form-hint">${en ? 'Weather is temporarily unavailable.' : '天气暂时获取失败。'}</p></article>`;
+      }
+    }));
+    if (token !== packingWeatherToken) return;
+    box.innerHTML = `<div class="pwr-head"><h4>${en ? '🌤️ City weather & packing reminders' : '🌤️ 行程城市天气与携带提醒'}</h4><span>${en ? 'Excludes departure city' : '不含出发地'}</span></div><div class="pwr-grid">${cards.join('')}</div>`;
+  }
   function renderResult(el, data, vals) {
     const uiEn = !!(window.i18n && window.i18n.lang === 'en');
     const tx = (zh, en) => (uiEn ? en : zh);
@@ -529,6 +601,7 @@
         </div>
         ${groupHtml}
       </section>
+      <div class="packing-weather-reminder" id="packingWeatherReminder" hidden></div>
       <div class="packing-notes">
         <div class="tips-box"><strong>${tx('出行贴士', 'Travel tips')}</strong><ul>${tips}</ul></div>
         <div class="result-actions">
@@ -561,6 +634,7 @@
       });
     });
     updatePackingProgress(el, uiEn);
+    loadPackingWeather(el, vals);
   }
 
   function updatePackingProgress(el, uiEn) {
