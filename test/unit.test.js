@@ -167,6 +167,31 @@ test('AI 打包清单与攻略为空时降级且不标记成功', async (t) => {
   assert.match(guide.aiError, /结构不完整/);
 });
 
+test('AI 打包清单兼容 list 与 title/type 字段', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.7 });
+  ai.chat = async () => JSON.stringify({ list: [{ title: '护照', type: '证件' }, { item: '充电器' }] });
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+  const pack = await recommend.recommend({
+    destination: DEST,
+    month: 11,
+    durationDays: 3,
+    durationLabel: '3 天',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    interests: [],
+    mode: '简略',
+    notes: '',
+    tripContext: null
+  }, { lang: 'zh' });
+  assert.equal(pack.provider, 'ai');
+  assert.deepEqual(pack.items.map((item) => item.name), ['护照', '充电器']);
+  assert.equal(pack.items[0].category, '证件');
+  assert.equal(pack.items[1].category, '其他');
+});
+
 test('局部修改只替换目标天，未指定天保持原样', async (t) => {
   const oldGetSettings = ai.getSettings;
   const oldChat = ai.chat;
@@ -370,4 +395,18 @@ test('三亚到南宁途经行程写明机场全称且不使用泛化地点', ()
   assert.match(text, /三亚凤凰国际机场/);
   assert.match(text, /南宁吴圩国际机场/);
   assert.doesNotMatch(text, /南宁老街|途中简餐/);
+});
+
+test('其他目的地也使用真实机场车站全称', () => {
+  const list = require('../data/destinations.json').destinations;
+  const chengdu = list.find((d) => d.name === '成都');
+  const guilin = list.find((d) => d.name === '桂林');
+  const base = { startDate: '2026-12-20', days: 3, travelTime: '上午', elderly: 1, adults: 2, children: 1, dietary: ['无特别忌口'], budget: '舒适型', pace: '轻松慢游', accommodation: '连锁酒店', interests: [], notes: '', waypoints: [] };
+  const byAir = JSON.stringify(planner.rulePlan({ ...base, destination: chengdu, origin: '北京', transport: '飞机' }, 'zh'));
+  assert.match(byAir, /北京首都国际机场/);
+  assert.match(byAir, /成都双流国际机场/);
+  assert.doesNotMatch(byAir, /成都机场/);
+  const byRail = JSON.stringify(planner.rulePlan({ ...base, destination: guilin, origin: '上海', transport: '高铁' }, 'zh'));
+  assert.match(byRail, /上海虹桥站/);
+  assert.match(byRail, /桂林北站/);
 });

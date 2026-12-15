@@ -555,7 +555,11 @@
       const hubLabels = isFlight
         ? { '三亚': '三亚凤凰国际机场', '南宁': '南宁吴圩国际机场' }
         : { '三亚': '三亚站', '南宁': '南宁东站' };
-      const returnHub = hubLabels[dayCity] || (dayCity + (isFlight ? '机场' : '站'));
+      // 行程数据若已给出返程枢纽（规则引擎会写入 returnHub），优先使用完整官方名称；
+      // 否则从 transportPlan.inbound 中提取出发枢纽，避免把其他城市退化成“成都站”“北京机场”这类短名。
+      const inboundText = String((data && data.transportPlan && (data.transportPlan.inbound || data.transportPlan.outbound)) || '');
+      const inboundHub = (inboundText.match(/([\u4e00-\u9fa5A-Za-z]{2,12}(?:南站|东站|西站|北站|站|机场))(?!路)/) || [])[1] || '';
+      const returnHub = day.returnHub || inboundHub || hubLabels[dayCity] || (dayCity + (isFlight ? '机场' : '站'));
       const isReturn = !!day.isReturn || /返程|返家|travel home|heading home/i.test(day.title || '');
       const drawableCount = () => day.stops.filter((stop) => stop.type !== '餐饮' || stop.foodSpecific).length;
       if (isReturn) {

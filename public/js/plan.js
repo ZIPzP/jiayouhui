@@ -108,7 +108,37 @@
     planWeatherTimer = setTimeout(refreshPlanWeather, 350);
   }
 
-  // 根据用户选择的去返日期，展示目的地在这段时间内的天气预报
+  function planWeatherSpecs() {
+    const specs = [];
+    const originRaw = (document.getElementById('pl-origin')?.value || '').trim();
+    const originHit = originRaw && app.resolveCity ? app.resolveCity(originRaw) : null;
+    const originName = originRaw ? app.normCity(originHit ? originHit.name : originRaw) : '';
+    const add = (raw, role) => {
+      const value = String(raw || '').trim();
+      if (!value) return;
+      const hit = app.resolveCity ? app.resolveCity(value) : null;
+      const name = app.normCity(hit ? hit.name : value);
+      if (!name || name === originName) return;
+      if (specs.some((item) => item.name === name)) return;
+      const dest = (app.state.destinations || []).find((d) => app.normCity(d.name) === name);
+      specs.push({ name, id: dest && dest.id ? dest.id : null, role });
+    };
+    add(document.getElementById('pl-dest')?.value, '目的地');
+    rawWaypoints().forEach((name) => add(name, '途经'));
+    add(document.getElementById('pl-return')?.value, '返程');
+    return specs;
+  }
+
+  async function fetchPlanWeather(spec) {
+    const key = spec.id ? spec.id : 'city:' + spec.name;
+    if (planWeatherCache.has(key)) return planWeatherCache.get(key);
+    const query = spec.id ? 'id=' + encodeURIComponent(spec.id) : 'city=' + encodeURIComponent(spec.name);
+    const data = await app.api('/api/weather?' + query);
+    planWeatherCache.set(key, data);
+    return data;
+  }
+
+  // 根据去返日期展示目的地、途经城市与返程城市的天气，自动排除出发地
   async function refreshPlanWeather() {
     const box = document.getElementById('planDateWeather');
     const body = document.getElementById('planWeatherBody');
@@ -118,51 +148,68 @@
     const en = uiEnNow();
     const start = document.getElementById('pl-start').value;
     const end = document.getElementById('pl-end').value;
-    const destRaw = document.getElementById('pl-dest').value.trim();
-    if (!start || !end || !destRaw || new Date(end) < new Date(start)) {
+    if (!start || !end || new Date(end) < new Date(start)) {
       box.hidden = true;
       return;
     }
-    const cityHit = app.resolveCity ? app.resolveCity(destRaw) : null;
-    const destName = app.normCity(cityHit ? cityHit.name : destRaw);
-    const dest = (app.state.destinations || []).find((d) => app.normCity(d.name) === destName);
-    box.hidden = false;
-    if (title) title.textContent = en ? '🌤️ Weather for your dates' : '🌤️ 所选日期天气';
-    if (!dest || !dest.id) {
-      body.innerHTML = '';
-      note.textContent = en ? 'Weather is available for built-in destinations only.' : '自定义目的地暂不支持天气预报。';
+    const specs = planWeatherSpecs();
+    if (!specs.length) {
+      box.hidden = true;
       return;
     }
+    box.hidden = false;
+    if (title) title.textContent = en ? '🌤️ Weather for your cities' : '🌤️ 行程城市天气';
     body.innerHTML = `<p class="form-hint">${en ? 'Loading weather…' : '正在获取天气…'}</p>`;
     note.textContent = '';
     const token = ++planWeatherToken;
+    const roleLabel = (role) => en ? ({ 目的地: 'Destination', 途经: 'Stop', 返程: 'Return' }[role] || role) : role;
     try {
-      let data = planWeatherCache.get(dest.id);
-      if (!data) {
-        data = await app.api('/api/weather?id=' + encodeURIComponent(dest.id));
-        planWeatherCache.set(dest.id, data);
-      }
+      const results = await Promise.all(specs.map(async (spec) => {
+        try {
+          return { spec, data: await fetchPlanWeather(spec) };
+        } catch (e) {
+          return { spec, error: e };
+        }
+      }));
       if (token !== planWeatherToken) return;
-      const days = (data.days || []).filter((x) => x.date >= start && x.date <= end);
-      if (!days.length) {
-        body.innerHTML = '';
-        note.textContent = en
-          ? 'No forecast covers these dates yet (forecasts cover the next 15 days).'
-          : '所选日期暂时没有预报（仅支持未来 15 天）。';
-        return;
-      }
-      body.innerHTML = `<div class="wf-scroll">${days.map((x) => `
-        <div class="wf-day">
-          <div class="wf-week">${app.esc(x.weekday)}</div>
-          <div class="wf-date">${app.esc(x.date.slice(5))}</div>
-          <div class="wf-icon">${x.icon}</div>
-          <div class="wf-label">${app.esc(x.label)}</div>
-          <div class="wf-temp">${x.tmin}° ~ ${x.tmax}°</div>
-        </div>`).join('')}</div>`;
       const selectedDays = Math.round((new Date(end) - new Date(start)) / 86400000) + 1;
-      note.textContent = days.length < selectedDays
-        ? (en ? `Showing ${days.length} of ${selectedDays} days — the rest are beyond the 15-day forecast.` : `已显示 ${days.length}/${selectedDays} 天，其余日期超出 15 天预报范围。`)
-        : (en ? 'Based on the latest 15-day forecast.' : '基于最新 15 天预报。');
+      const slices = results.map(({ spec, data, error }) => {
+        if (error) {
+          return `<section class="wf-city-block" data-city="${app.esc(spec.name)}">
+            <div class="wf-city-head"><strong>${app.esc(spec.name)}</strong><span class="wf-city-role">${app.esc(roleLabel(spec.role))}</span></div>
+            <p class="form-hint">${en ? 'Weather is temporarily unavailable.' : '天气暂时获取失败，请稍后再试。'}</p>
+          </section>`;
+        }
+        const days = (data.days || []).filter((x) => x.date >= start && x.date <= end);
+        const inner = days.length
+          ? `<div class="wf-scroll">${days.map((x) => `
+            <div class="wf-day">
+              <div class="wf-week">${app.esc(x.weekday)}</div>
+              <div class="wf-date">${app.esc(x.date.slice(5))}</div>
+              <div class="wf-icon">${x.icon}</div>
+              <div class="wf-label">${app.esc(x.label)}</div>
+              <div class="wf-temp">${x.tmin}° ~ ${x.tmax}°</div>
+            </div>`).join('')}</div>`
+          : `<p class="form-hint">${en ? 'No forecast covers these dates yet (forecasts cover the next 15 days).' : '所选日期暂时没有预报（仅支持未来 15 天）。'}</p>`;
+        return `<section class="wf-city-block" data-city="${app.esc(spec.name)}">
+          <div class="wf-city-head"><strong>${app.esc(spec.name)}</strong><span class="wf-city-role">${app.esc(roleLabel(spec.role))}</span></div>
+          ${inner}
+        </section>`;
+      });
+      body.innerHTML = slices.join('');
+      const shownDays = results.reduce((acc, item) => {
+        if (!item.data) return acc;
+        return Math.min(acc === null ? Infinity : acc, (item.data.days || []).filter((x) => x.date >= start && x.date <= end).length);
+      }, null);
+      if (shownDays !== null && shownDays < selectedDays) {
+        note.textContent = en
+          ? `Some dates are beyond the 15-day forecast.`
+          : `部分日期超出 15 天预报范围，已显示可获取的日期。`;
+      } else {
+        note.textContent = en
+          ? 'Excludes your departure city · Based on the latest 15-day forecast.'
+          : '不含出发地 · 基于最新 15 天预报。';
+      }
     } catch (e) {
       if (token !== planWeatherToken) return;
       body.innerHTML = '';
@@ -220,6 +267,12 @@
       destInput.addEventListener('input', schedulePlanWeather);
       destInput.addEventListener('change', schedulePlanWeather);
     }
+    ['pl-origin', 'pl-return', 'pl-waypoints'].forEach((id) => {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.addEventListener('input', schedulePlanWeather);
+      input.addEventListener('change', schedulePlanWeather);
+    });
     // 生成
     document.getElementById('pl-submit').addEventListener('click', generatePlan);
     const visionBtn = document.getElementById('pl-vision-btn');
@@ -743,10 +796,10 @@
       if (p.result) {
         app.recordTrip(p.vals, p.result);
         empty.hidden = true; bodyEl.hidden = false;
-        document.body.classList.remove('plan-workspace-mode');
         const workspace = document.getElementById('desktopPlanWorkspace');
-        if (workspace) workspace.hidden = true;
-        renderRestoredPlan(bodyEl, p.result, p.vals);
+        if (workspace) workspace.hidden = false;
+        renderPlan(bodyEl, p.result, p.vals);
+        revealPlanResult();
         showLangMismatch(p);
         return;
       }
@@ -1085,7 +1138,7 @@
       let days = data.days || [];
       if (desktopVals.startDate && desktopVals.endDate) days = days.filter((d) => d.date >= desktopVals.startDate && d.date <= desktopVals.endDate);
       days = days.slice(0, 6);
-      body.innerHTML = days.length ? days.map((d) => `<div class="dpw-weather-row"><span>${app.esc(d.date.slice(5))} ${app.esc(d.weekday)}</span><span>${d.icon} ${app.esc(d.label)}</span><b>${d.tmin}°~${d.tmax}°</b></div>`).join('') : '<p class="dpw-empty">所选日期暂无预报。</p>';
+      body.innerHTML = `<div class="dpw-weather-city">🌤️ ${app.esc(dest.name)} · 行程日期天气</div>` + (days.length ? days.map((d) => `<div class="dpw-weather-row"><span>${app.esc(d.date.slice(5))} ${app.esc(d.weekday)}</span><span>${d.icon} ${app.esc(d.label)}</span><b>${d.tmin}°~${d.tmax}°</b></div>`).join('') : '<p class="dpw-empty">所选日期暂无预报。</p>');
     };
     if (dpwWeatherCache) { finish(dpwWeatherCache); return; }
     app.api('/api/weather?id=' + encodeURIComponent(dest.id)).then((data) => { dpwWeatherCache = data; finish(data); }).catch(() => {

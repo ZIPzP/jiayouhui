@@ -51,6 +51,12 @@
     renderUsage();
   }
 
+  function applyPlanTheme() {
+    const selected = document.querySelector('input[name="membershipPlan"]:checked');
+    const value = selected ? selected.value : '';
+    document.body.classList.toggle('membership-gold', /年卡|450/.test(value));
+  }
+
   function recordIntent() {
     const selected = document.querySelector('input[name="membershipPlan"]:checked');
     if (!selected) {
@@ -105,6 +111,9 @@
   }
 
   button?.addEventListener('click', recordIntent);
+  document.querySelectorAll('input[name="membershipPlan"]').forEach((radio) => {
+    radio.addEventListener('change', applyPlanTheme);
+  });
   redeemBtn?.addEventListener('click', redeemInvite);
   redeemToggle?.addEventListener('click', () => {
     setRedeemOpen(!redeemPanel || redeemPanel.hidden);
@@ -114,6 +123,7 @@
     if (event.key === 'Enter') { event.preventDefault(); redeemInvite(); }
   });
   window.addEventListener('pageshow', clearStrayRedeemValue);
+  applyPlanTheme();
   loadUsage();
   window.setTimeout(clearStrayRedeemValue, 500);
 })();
