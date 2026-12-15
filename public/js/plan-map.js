@@ -602,11 +602,11 @@
         if (!day.stops.some((stop) => stop.type === '交通')) {
           addAnchor({ keyword: returnHub, name: returnHub, time: '返程', type: '交通' });
         }
-        if (drawableCount() < 2) addSpecificAnchors(2 - drawableCount());
+        if (isMain && drawableCount() < 2) addSpecificAnchors(2 - drawableCount());
       } else if (drawableCount() === 0) {
-        addSpecificAnchors(2);
+        if (isMain) addSpecificAnchors(2);
       } else if (drawableCount() < 2) {
-        addSpecificAnchors(1);
+        if (isMain) addSpecificAnchors(1);
       }
       day.stops.forEach((stop) => { stop.city = dayCity; });
     });
