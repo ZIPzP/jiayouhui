@@ -577,12 +577,7 @@
         if (!day.stops.some((stop) => stop.type === '交通')) {
           addAnchor({ keyword: returnHub, name: returnHub, time: '返程', type: '交通' });
         }
-        if (drawableCount() < 2) addAnchor(cityAnchor(`${dayCity}市区`), true);
-      } else if (drawableCount() === 0) {
-        addAnchor(cityAnchor(`${dayCity}市区`));
-        addAnchor(cityAnchor(`${dayCity}周边`, 0.012, 0.008));
-      } else if (drawableCount() < 2) {
-        addAnchor(cityAnchor(`${dayCity}市区`));
+        // 不再用“XX市区/XX周边”这类城市中心伪标记填充，避免误导地点位置
       }
       day.stops.forEach((stop) => { stop.city = dayCity; });
     });
