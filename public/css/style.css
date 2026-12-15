@@ -127,9 +127,30 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
 
 /* ---------- Hero ---------- */
 .hero { position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: calc(var(--nav-h) + 40px) 20px 80px; color: #fff; overflow: hidden; }
+.hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.hero-ambient {
+  position: absolute;
+  inset: -22%;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side at 24% 30%, rgba(45, 212, 191, .52), transparent 72%),
+    radial-gradient(closest-side at 78% 70%, rgba(249, 115, 22, .34), transparent 72%),
+    radial-gradient(closest-side at 60% 20%, rgba(255, 255, 255, .22), transparent 68%);
+  filter: blur(38px);
+  animation: heroAmbient 20s ease-in-out infinite alternate;
+}
+@keyframes heroAmbient {
+  from { transform: translate3d(-2%, -1%, 0) scale(1) rotate(-3deg); }
+  to { transform: translate3d(2%, 1%, 0) scale(1.08) rotate(3deg); }
+}
+@media (max-width: 900px), (prefers-reduced-motion: reduce) {
+  .hero-ambient { animation: none; opacity: .7; }
+}
+.hero-content { position: relative; z-index: 3; }
 .hero-bg { position: absolute; inset: 0; background-size: cover; background-position: center; transition: background-image .6s ease; }
 .hero-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,.55) 0%, rgba(15,23,42,.35) 45%, rgba(15,23,42,.72) 100%); }
-.hero-content { position: relative; z-index: 2; max-width: 860px; width: 100%; text-align: center; }
+.hero-content { position: relative; z-index: 3; max-width: 860px; width: 100%; text-align: center; }
 .hero-eyebrow { display: inline-block; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35); padding: 6px 16px; border-radius: 999px; font-size: .95rem; letter-spacing: 2px; margin-bottom: 18px; }
 /* 英文标题不要沿用中文的强制换行，否则会出现单独一行的 "kids" */
 html[lang="en"] .hero-title br,
@@ -330,6 +351,7 @@ html.elderly .modal-close { width: 52px; height: 52px; font-size: 1.3rem; }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
+  .dest-card { opacity: 1 !important; transform: none !important; }
   .packing-layout { grid-template-columns: 1fr; }
   .form-card { position: static; }
   .nav-links { display: none; }
@@ -664,11 +686,15 @@ html.elderly .ai-feedback { padding: 22px 24px; font-size: 1.05rem; }
 .nav-actions { margin-left: auto; }
 .nav-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: min(290px, 82vw); background: #fff; z-index: 90; box-shadow: var(--shadow-lg); padding: 0 0 20px; transform: translateX(-105%); transition: transform .38s cubic-bezier(.22,.61,.36,1); overflow-y: auto; }
 .nav-drawer.open { transform: translateX(0); }
-.nav-drawer-head { padding: 20px 20px 14px; font-size: 1.2rem; font-weight: 800; color: var(--primary); border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.nav-drawer-head { padding: 20px 20px 14px; font-size: 1.2rem; font-weight: 800; color: var(--primary); border-bottom: 1px solid var(--line); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.nav-drawer-head img { width: 22px; height: 22px; display: block; border-radius: 50%; flex: none; }
 .nav-drawer .nav-links { display: flex; flex-direction: column; gap: 4px; }
 .nav-drawer .nav-links a { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 12px; color: var(--ink-soft); font-weight: 600; font-size: 1.05rem; }
 .nav-drawer .nav-links a:hover { background: var(--primary-light); color: var(--primary-dark); }
 .nav-drawer .nav-links a.active { background: var(--primary-light); color: var(--primary-dark); font-weight: 800; }
+.nav-drawer .nav-account-link { display: flex; align-items: center; gap: 10px; margin: 12px 18px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--primary-dark); font-weight: 700; background: rgba(240, 253, 250, .86); }
+.nav-drawer .nav-account-link::before { content: "👤"; font-size: 1.05rem; }
+.nav-drawer .nav-account-link:hover { background: var(--primary-light); }
 .nav-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 85; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
 .nav-backdrop.show { opacity: 1; pointer-events: auto; }
 html.elderly .nav-toggle { width: 52px; height: 52px; font-size: 1.7rem; }
@@ -712,7 +738,7 @@ html.elderly .nav-drawer .nav-links a { padding: 18px 22px; font-size: 1.15rem; 
     background: linear-gradient(180deg, #FFFBF5 0%, #E6F7F5 100%);
     padding: 110px 40px 90px;
   }
-  .hd-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 70px; }
+  .hd-inner { position: relative; z-index: 3; max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 70px; }
   .hd-left { flex: 1; max-width: 580px; }
   .hd-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(13,148,136,.1); color: #0D9488; font-weight: 600; font-size: calc(14px * var(--elder-text-scale, 1)); padding: 7px 16px; border-radius: 20px; }
   .hd-dot { width: 8px; height: 8px; border-radius: 50%; background: #0D9488; }
@@ -749,14 +775,14 @@ html.elderly .nav-drawer .nav-links a { padding: 18px 22px; font-size: 1.15rem; 
   .home-page .footer .footer-slogan { display: block; color: #E2E8F0; font-size: calc(15px * var(--elder-text-scale, 1)); font-weight: 600; margin-bottom: 8px; }
 }
 /* ===== 电脑端 Header（≥901px）按设计稿：72px / 圆形山形Logo / 一排导航 / 开始规划 ===== */
-.brand-svg { display: none; }
+.brand-svg { display: block; flex: none; width: 30px; height: 30px; border-radius: 50%; }
 .nav-links-inline, .btn-start-desktop { display: none; }
 .nav-profile-link { display: none !important; }
 .nav-profile-link.active { background: var(--primary-light); color: var(--primary-dark); border-color: transparent; }
 @media (min-width: 901px) {
   .nav { height: 72px; }
   .brand { font-size: calc(22px * var(--elder-text-scale, 1)); gap: 10px; }
-  .brand-svg { display: block; flex: none; }
+  .brand-svg { display: block; flex: none; width: 32px; height: 32px; }
   .brand-emoji { display: none; }
   .nav-links-inline { display: flex; align-items: center; gap: clamp(18px, 2.4vw, 32px); margin-left: clamp(34px, 4vw, 62px); flex: none; }
   .nav-links-inline a { padding: 8px 12px; border-radius: 10px; color: #566174; font-weight: 600; font-size: calc(14px * var(--elder-text-scale, 1)); text-decoration: none; white-space: nowrap; }
@@ -937,9 +963,18 @@ body::before {
 }
 @keyframes bgFlow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
-/* 漂浮光斑（青绿 + 暖橙，柔和自然） */
+/* 背景光粒子：位于内容之下，卡片可完全遮住它们 */
+.bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
 .bg-fx { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.bg-fx .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; will-change: transform; animation: orbFloat 22s ease-in-out infinite; }
+.bg-fx .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .32; will-change: transform; animation: orbFloat 22s ease-in-out infinite; }
 .orb-1 { width: 380px; height: 380px; background: rgba(13, 148, 136, .34); top: 6%; left: -100px; }
 .orb-2 { width: 320px; height: 320px; background: rgba(249, 115, 22, .24); bottom: 5%; right: -80px; animation-delay: -8s; }
 .orb-3 { width: 260px; height: 260px; background: rgba(15, 118, 110, .22); top: 50%; left: 58%; animation-delay: -14s; }
@@ -2435,4 +2470,29 @@ body.plan-workspace-mode .dpw-map {
   body.packing-page .packing-layout .result-body {
     display: block !important;
   }
+}
+
+/* 首屏缓慢掠过的光带，贴合旅行与自然主题 */
+.hero::after,
+.hero-desktop::after {
+  content: "";
+  position: absolute;
+  inset: -35% -25%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .18) 47%, rgba(255, 255, 255, .04) 53%, transparent 62%);
+  transform: translateX(-72%) rotate(7deg);
+  animation: heroSheen 13s ease-in-out infinite;
+}
+@keyframes heroSheen {
+  0%, 58% { transform: translateX(-72%) rotate(7deg); }
+  82%, 100% { transform: translateX(72%) rotate(7deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero::after, .hero-desktop::after { animation: none; opacity: 0; }
+}
+
+@media (min-width: 901px) {
+  body.draw-mobile-page { overflow-x: hidden; }
+  body.draw-mobile-page .btn-start-desktop { display: none; }
 }

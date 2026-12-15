@@ -51,7 +51,7 @@ Node.js 必须为 18 或更高版本。
 {
   "ai": {
     "apiKey": "填写真实 DeepSeek Key",
-    "inviteCode": "填写评审邀请码",
+    "inviteCode": "填写体验邀请码",
     "tokenTtlDays": 365,
     "tokenVersion": 1,
     "allowPrivateBaseUrl": false
@@ -117,7 +117,7 @@ curl -fsS https://familytravelhublz.top/api/destinations
 
 ## 六、真实 DeepSeek Key 验证
 
-1. 在浏览器「设置 → AI 设置」输入评审邀请码，或填写自己的 Key。
+1. 使用注册账号登录（注册码由管理员发放），或在「设置 → AI 设置」填写自己的 Key。
 2. 生成“上海 → 杭州”3 天家庭行程，要求老人少走路、孩子午休、不吃辣。
 3. 打开右侧「依据」：
    - 至少有 1 条杭州本地知识来源；

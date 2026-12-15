@@ -189,6 +189,10 @@ body.profile-page {
   margin-top: 18px;
 }
 
+.profile-grid-secondary {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .profile-panel {
   min-width: 0;
   padding: 20px;

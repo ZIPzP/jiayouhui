@@ -15,8 +15,8 @@ const REGISTRY_FILE = path.join(ROOT, 'tmp', 'auth-invite-registry-test.json');
 const STATE_FILE = path.join(ROOT, 'tmp', 'auth-invite-state-test.json');
 const SECRET = 'auth-test-secret-0123456789abcdef0123456789abcdef';
 
-const CODE_ONE = 'JYH-ABCD-EFGH-JKLM-NPQR';
-const CODE_TWO = 'JYH-BCDE-FGHJ-KLMN-PQRS';
+const CODE_ONE = 'JYH00001';
+const CODE_TWO = 'JYH00002';
 const CLIENT = 'client_auth_test_1234567890';
 
 function hash(code) {
@@ -56,6 +56,20 @@ async function post(pathname, body, headers = {}) {
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body)
   });
+}
+
+async function captcha() {
+  const response = await fetch(base + '/api/auth/captcha');
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.id, 'captcha payload missing id');
+  assert.equal(body.answerX, undefined, 'captcha must not expose the answer');
+  assert.equal(body.background, undefined, 'simple slider has no image payload');
+  return { captchaId: body.id, captchaAnswer: 'end' };
+}
+
+async function postRegister(body) {
+  return post('/api/auth/register', { ...body, ...(await captcha()) });
 }
 
 test.before(async () => {
@@ -111,13 +125,28 @@ test('未登录时 /api/auth/me 返回空用户', async () => {
   assert.equal(body.aiToken, null);
 });
 
+test('未登录页面先跳登录页，访客 Cookie 可继续浏览', async () => {
+  const blocked = await fetch(base + '/', { redirect: 'manual' });
+  assert.equal(blocked.status, 302);
+  assert.match(blocked.headers.get('location') || '', /^\/login\.html/);
+
+  const guest = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=2', referer: base + '/login.html' } });
+  assert.equal(guest.status, 200);
+  assert.match(await guest.text(), /家游汇/);
+
+  const legacy = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=1', referer: base + '/login.html' } });
+  assert.equal(legacy.status, 302);
+  const direct = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'jyh_guest=2' } });
+  assert.equal(direct.status, 302);
+});
+
 test('注册校验邀请码，成功后账户正好 300 点并写入会话', async () => {
-  const bad = await post('/api/auth/register', {
-    inviteCode: 'JYH-XXXX-XXXX-XXXX-XXXX', username: '家庭测试员', password: 'family-pass-1', clientId: CLIENT
+  const bad = await postRegister({
+    inviteCode: 'JYH99999', username: '家庭测试员', password: 'family-pass-1', clientId: CLIENT
   });
   assert.equal(bad.status, 400);
 
-  const response = await post('/api/auth/register', {
+  const response = await postRegister({
     inviteCode: ' ' + CODE_ONE.toLowerCase() + ' ',
     username: '家庭测试员',
     password: 'family-pass-1',
@@ -158,17 +187,62 @@ test('注册校验邀请码，成功后账户正好 300 点并写入会话', asy
 });
 
 test('邀请码一次性，重复用户名被拒绝', async () => {
-  const reused = await post('/api/auth/register', {
+  const reused = await postRegister({
     inviteCode: CODE_ONE, username: '另一个人', password: 'family-pass-2', clientId: CLIENT
   });
   assert.equal(reused.status, 400);
 
-  const duplicate = await post('/api/auth/register', {
+  const duplicate = await postRegister({
     inviteCode: CODE_TWO, username: '家庭测试员', password: 'family-pass-3', clientId: CLIENT
   });
   assert.equal(duplicate.status, 409);
   const body = await duplicate.json();
   assert.equal(body.code, 'username_taken');
+});
+
+test('不填邀请码注册赠送 15 点，人机验证必填', async () => {
+  const missing = await post('/api/auth/register', {
+    username: '无码用户', password: 'family-pass-4', clientId: CLIENT
+  });
+  assert.equal(missing.status, 400);
+  assert.equal((await missing.json()).code, 'captcha_invalid');
+
+  const response = await postRegister({
+    username: '无码用户', password: 'family-pass-4', clientId: CLIENT
+  });
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.usage.credits, 15);
+});
+
+test('滑块未到最右侧时拒绝注册', async () => {
+  const challenge = await captcha();
+  const response = await post('/api/auth/register', {
+    username: '滑块错误',
+    password: 'family-pass-x',
+    clientId: CLIENT,
+    captchaId: challenge.captchaId,
+    captchaAnswer: 'middle'
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, 'captcha_invalid');
+});
+
+test('登录后可兑换邀请码并累加额度', async () => {
+  const login = await post('/api/auth/login', {
+    username: '无码用户', password: 'family-pass-4', clientId: CLIENT
+  });
+  assert.equal(login.status, 200);
+  const cookie = cookieFrom(login);
+
+  const redeemed = await post('/api/auth/redeem', { inviteCode: CODE_TWO }, { cookie });
+  assert.equal(redeemed.status, 200);
+  const body = await redeemed.json();
+  assert.equal(body.added, 300);
+  assert.equal(body.usage.credits, 315);
+
+  const again = await post('/api/auth/redeem', { inviteCode: CODE_TWO }, { cookie });
+  assert.equal(again.status, 400);
 });
 
 test('登录、会话篡改与登出失效', async () => {

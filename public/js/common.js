@@ -18,6 +18,7 @@
     settings: '<path d="M4 7h7M15 7h5M4 17h5M13 17h7"/><circle cx="13" cy="7" r="2"/><circle cx="11" cy="17" r="2"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     users: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5"/>',
+    logout: '<path d="M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="m14 8 4 4-4 4"/><path d="M18 12H9"/>',
     book: '<path d="M3 5.5A3.5 3.5 0 0 1 6.5 2H11v17H6.5A3.5 3.5 0 0 0 3 22V5.5ZM21 5.5A3.5 3.5 0 0 0 17.5 2H13v17h4.5A3.5 3.5 0 0 1 21 22V5.5Z"/>',
     warning: '<path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5M12 17.5v.1"/>',
     plane: '<path d="M22 2 9.5 14.5M22 2l-7 20-5.5-7.5L2 9l20-7Z"/>',
@@ -64,7 +65,7 @@
   const EMOJI_ICONS = {
     '🏠':'home','🏡':'home','🗺️':'map','🗺':'map','🧭':'compass','🏞️':'mountain','🏞':'mountain',
     '🐱':'sparkles','🎒':'backpack','🧳':'backpack','📦':'package','🔥':'flame','🎲':'dice',
-    '📖':'book','⚠️':'warning','⚠':'warning','👴':'user','🧑':'user','🧒':'user','👨‍👩‍👧':'users',
+    '📖':'book','⚠️':'warning','⚠':'warning','👴':'users','👤':'user','👋':'logout','🧑':'user','🧒':'user','👨‍👩‍👧':'users',
     '⚙️':'settings','⚙':'settings','☰':'menu','✕':'close','‹':'arrow-left','›':'arrow-right','↑':'arrow-up',
     '📅':'calendar','🌤️':'cloudSun','🌤':'cloudSun','✈️':'plane','✈':'plane','🚄':'train','🚗':'car','🚌':'bus',
     '❓':'help','🤷':'help','🌅':'sun','☀️':'sun','☀':'sun','🌇':'sun','🌶️':'warning','🌶':'warning',
@@ -247,16 +248,25 @@
     return data;
   }
   const TRIP_HISTORY_KEY = 'jyh_trip_history_v1';
+  function isGuest() {
+    try {
+      if (sessionStorage.getItem('jyh_guest') === '2') return true;
+      return /(?:^|;\s*)jyh_guest=2(?:;|$)/.test(document.cookie || '');
+    } catch {
+      return false;
+    }
+  }
   function loadTripHistory() {
     try {
       const rows = JSON.parse(localStorage.getItem(TRIP_HISTORY_KEY) || '[]');
-      return Array.isArray(rows) ? rows.filter((row) => row && row.id && row.title).slice(0, 50) : [];
+      return Array.isArray(rows) ? rows.filter((row) => row && row.id && row.title).slice(0, isGuest() ? 3 : 50) : [];
     } catch {
       return [];
     }
   }
   function saveTripHistory(rows) {
-    try { localStorage.setItem(TRIP_HISTORY_KEY, JSON.stringify(rows.slice(0, 50))); } catch { /* ignore */ }
+    const cap = isGuest() ? 3 : 50;
+    try { localStorage.setItem(TRIP_HISTORY_KEY, JSON.stringify(rows.slice(0, cap))); } catch { /* ignore */ }
   }
   function recordTrip(vals, result) {
     if (!vals || !result || !Array.isArray(result.days) || !result.days.length) return null;
@@ -350,27 +360,15 @@
   function updateAiModal() {
     const st = $('#aiServerStatus');
     const keyGroup = $('#aiKeyGroup');
-    const invGroup = $('#aiInviteGroup');
-    const invStatus = $('#aiInviteStatus');
-    const offBtn = $('#ai-unlock-off');
     if (state.aiUnlocked) {
-      if (st) { st.hidden = false; st.textContent = '✅ 已解锁服务端 AI（使用我的 Key，仅服务器持有）'; }
+      if (st) { st.hidden = false; st.textContent = '✅ 已登录，正在使用站点 AI 额度（服务端 Key，仅服务器持有）'; }
       if (keyGroup) keyGroup.hidden = true;
-      if (invGroup) invGroup.hidden = true;
-      if (invStatus) invStatus.hidden = true;
-      if (offBtn) offBtn.hidden = false;
     } else if (state.serverKey) {
-      if (st) { st.hidden = false; st.textContent = '🔒 服务端 AI 已就绪：输入邀请码解锁后用我的 Key；不输则用下方自带 Key'; }
+      if (st) { st.hidden = false; st.textContent = '🔒 登录后自动使用站点 AI；也可以填写自己的 API Key'; }
       if (keyGroup) keyGroup.hidden = false;
-      if (invGroup) invGroup.hidden = false;
-      if (invStatus) invStatus.hidden = true;
-      if (offBtn) offBtn.hidden = true;
     } else {
       if (st) st.hidden = true;
       if (keyGroup) keyGroup.hidden = false;
-      if (invGroup) invGroup.hidden = true;
-      if (invStatus) invStatus.hidden = true;
-      if (offBtn) offBtn.hidden = true;
     }
   }
   function updateAiHints() {
@@ -378,24 +376,21 @@
       ? ' · 剩余 ' + state.aiUsage.credits + ' 点'
       : '';
     const m = $('#aiModeHint');
-    if (m) m.textContent = state.aiUnlocked ? '🔒 已解锁服务端 AI（使用我的 Key）· ' + (state.ai.model || '默认模型') + usageText
-      : (state.serverKey ? '🔑 服务端 AI 需邀请码解锁；也可用下方自带 Key'
+    if (m) m.textContent = state.aiUnlocked ? '🔒 已登录，正在使用站点 AI 额度 · ' + (state.ai.model || '默认模型') + usageText
+      : (state.serverKey ? '🔑 登录后自动使用站点 AI；也可以填写自己的 API Key'
       : (state.ai.apiKey ? '🐱 当前使用浏览器本地 Key：' + (state.ai.model || '默认')
-      : '📋 演示模式（内置规则引擎）。配置 DeepSeek Key 后启用大模型。'));
+      : '📋 演示模式（内置规则引擎）。登录后可领取 300 点使用站点 AI。'));
     const ph = $('#planAiHint');
     if (ph) {
       if (state.aiUnlocked) {
-        ph.textContent = '🔒 AI 主理人已接入（服务端 Key，仅服务器持有）' + usageText;
+        ph.textContent = '🔒 AI 主理人已接入（站点额度，服务端 Key）' + usageText;
       } else if (state.serverKey) {
-        // 未解锁时不要把「演示模式」当成全部信息：评委需要知道解锁后能多看到什么，以及入口在哪
-        ph.innerHTML = '<span>📋 当前为规则引擎演示（未解锁 AI）。解锁后可看到 RAG 依据、工具调用轨迹与流式回答。</span>'
-          + '<button type="button" class="hint-link" id="planAiUnlockBtn">填入体验码</button>';
-        const unlockBtn = document.getElementById('planAiUnlockBtn');
-        if (unlockBtn) unlockBtn.addEventListener('click', openAiModal);
+        ph.innerHTML = '<span>📋 当前为规则引擎演示。登录后自动获得 300 点，可使用站点 AI；也可在 AI 设置里填写自己的 Key。</span>'
+          + '<a class="hint-link" href="/login.html">去登录</a>';
       } else if (state.ai.apiKey) {
         ph.textContent = '🐱 AI 主理人已接入（浏览器本地 Key：' + (state.ai.model || '已配置') + '）';
       } else {
-        ph.textContent = '📋 演示模式：未配置 AI Key，将使用内置规划引擎（点右上角 ⚙️ AI 设置 接入 DeepSeek）';
+        ph.textContent = '📋 演示模式：登录后可领取 300 点使用站点 AI，或在 AI 设置里填写自己的 Key';
       }
     }
     const ct = $('#chatModeTag');
@@ -426,7 +421,7 @@
   async function refreshAiStatus() {
     try {
       const h = await api('/api/health');
-      // 公网健康检查不会暴露 Key 状态；邀请码状态仍可公开查询，供用户主动解锁。
+      // 公网健康检查不会暴露 Key 状态；登录后由服务端签发带账户的令牌。
       const r = await api('/api/ai/status', { headers: { 'x-ai-token': state.ai.aiToken || '', 'x-client-id': state.clientId } });
       state.serverKey = !!h.hasServerKey || !!r.hasInvite;
       state.aiUnlocked = !!r.unlocked;
@@ -448,8 +443,7 @@
     $$('#providerPresets .chip[data-provider]').forEach((chip) => chip.classList.toggle('active', chip.dataset.provider === activeKey));
     const kh = $('#aiKeyHint');
     if (kh) kh.textContent = state.ai.apiKey ? '✅ 已保存 Key（留空保持现有，填写新 Key 可更换）' : '';
-    const iv = $('#ai-invite'); if (iv) iv.value = '';
-    // 检查当前解锁状态（服务端是否配了邀请码、本地令牌是否仍有效）
+    // 登录后服务端会签发带账户的 AI 令牌，刷新一次额度状态即可
     if (state.serverKey) {
       try {
         const r = await api('/api/ai/status', { headers: { 'x-ai-token': state.ai.aiToken || '', 'x-client-id': state.clientId } });
@@ -492,35 +486,8 @@
     if (ac) ac.addEventListener('click', closeAiModal);
     const save = $('#ai-save');
     if (save) save.addEventListener('click', saveAi);
-    const ib = $('#ai-invite-btn');
-    if (ib) ib.addEventListener('click', async () => {
-      const code = $('#ai-invite').value.trim();
-      const st = $('#aiInviteStatus');
-      if (!code) { app.toast('请输入邀请码'); return; }
-      ib.disabled = true;
-      try {
-        const r = await api('/api/ai/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, clientId: state.clientId }) });
-        state.ai.aiToken = r.aiToken;
-        state.aiUsage = r.usage || null;
-        localStorage.setItem('jyh_ai', JSON.stringify(state.ai));
-        state.aiUnlocked = true;
-        if (st) { st.hidden = true; st.textContent = ''; }
-        updateAiModal(); updateAiHints();
-        toast('✅ 已解锁服务端 AI，正在使用我的 Key');
-      } catch (e) {
-        if (st) { st.textContent = (e && e.message) || '邀请码错误'; st.hidden = false; }
-      } finally { ib.disabled = false; }
-    });
-    const uo = $('#ai-unlock-off');
-    if (uo) uo.addEventListener('click', () => {
-      state.ai.aiToken = '';
-      state.aiUsage = null;
-      localStorage.setItem('jyh_ai', JSON.stringify(state.ai));
-      state.aiUnlocked = false;
-      updateAiModal(); updateAiHints();
-      toast('已退出解锁，改用自带 Key');
-    });
     // 设置菜单
+    ensureMenuItems();
     const closeMenu = () => { const m = $('#settingsMenu'); if (m) m.hidden = true; };
     const sb = $('#settingsBtn');
     if (sb) sb.addEventListener('click', (e) => {
@@ -532,6 +499,22 @@
     if (me) me.addEventListener('click', toggleElderly);
     const ma = $('#menuAi');
     if (ma) ma.addEventListener('click', () => { closeMenu(); openAiModal(); });
+    const lo = $('#menuLogout');
+    if (lo) lo.addEventListener('click', async () => {
+      closeMenu();
+      if (!state.account) { location.href = '/login.html'; return; }
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* 仍清理本地会话 */ }
+      state.ai = Object.assign({}, state.ai, { aiToken: '' });
+      state.aiUnlocked = false;
+      state.aiUsage = null;
+      state.account = null;
+      try { localStorage.setItem('jyh_ai', JSON.stringify(state.ai)); } catch { /* ignore */ }
+      document.cookie = 'jyh_guest=; Max-Age=0; Path=/; SameSite=Lax';
+      try { sessionStorage.removeItem('jyh_guest'); } catch { /* ignore */ }
+      setAccountUI(null);
+      toast('已退出登录');
+      location.replace('/login.html');
+    });
     document.addEventListener('click', (e) => { if (!e.target.closest('.settings-wrap')) closeMenu(); });
     const presets = $('#providerPresets');
     if (presets) presets.addEventListener('click', (e) => {
@@ -563,15 +546,8 @@
             <button class="chip" data-provider="moonshot" type="button">Moonshot</button>
           </div>
           <div id="aiServerStatus" class="ai-server-status" hidden></div>
-          <div class="form-group" id="aiInviteGroup" hidden>
-            <label class="form-label" for="ai-invite">🔑 邀请码（解锁服务端 AI，用我的 Key）</label>
-            <input id="ai-invite" type="password" class="input" placeholder="输入邀请码" autocomplete="off" />
-            <button id="ai-invite-btn" class="btn btn-primary" type="button" style="margin-top:8px;width:100%">🔓 解锁服务端 AI</button>
-          </div>
-          <div id="aiInviteStatus" class="ai-server-status form-hint" hidden></div>
           <div id="aiUsageStatus" class="ai-server-status form-hint" hidden></div>
-          <a id="aiRechargeLink" class="btn btn-ghost" href="/profile.html#billing" hidden style="margin:4px 0 10px;width:100%">查看额度与充值</a>
-          <button id="ai-unlock-off" class="btn btn-ghost" type="button" hidden style="margin:4px 0 10px;width:100%">退出解锁（改用自带 Key）</button>
+          <a id="aiRechargeLink" class="btn btn-ghost" href="/membership.html" hidden style="margin:4px 0 10px;width:100%">查看额度与充值</a>
           <div class="form-group" id="aiKeyGroup">
             <label class="form-label" for="ai-key">API Key</label>
             <input id="ai-key" type="password" class="input" placeholder="sk-..." autocomplete="off" />
@@ -609,6 +585,7 @@
         <div class="settings-menu" id="settingsMenu" hidden>
           <button id="menuElderly" type="button">👴 <span>长辈模式</span></button>
           <button id="menuAi" type="button">🐱 AI 设置</button>
+          <button id="menuLogout" type="button" hidden>退出登录</button>
           <a href="/about.html">📖 关于</a>
         </div>
       </div>
@@ -640,15 +617,6 @@
       const start = actions.querySelector('.btn-start-desktop');
       actions.insertBefore(link, start || null);
     }
-    if (actions && !document.querySelector('.nav-account-link')) {
-      const link = document.createElement('a');
-      link.className = 'btn btn-ghost nav-account-link';
-      link.href = '/login.html';
-      link.textContent = '登录';
-      link.title = '登录 / 注册';
-      const profileLink = actions.querySelector('.nav-profile-link');
-      actions.insertBefore(link, profileLink || actions.querySelector('.btn-start-desktop') || null);
-    }
     const links = document.getElementById('navLinks');
     if (links && !links.querySelector('[data-nav="profile"]')) {
       const link = document.createElement('a');
@@ -657,23 +625,79 @@
       link.textContent = '旅行档案';
       links.appendChild(link);
     }
-    if (links && !links.querySelector('.nav-account-link')) {
-      const link = document.createElement('a');
-      link.className = 'nav-account-link';
-      link.href = '/login.html';
-      link.textContent = '登录 / 注册';
-      links.appendChild(link);
+  }
+
+  /** 设置菜单里的“我的账户”和登录/退出登录；导航栏不再放账户按钮。 */
+  function setMenuLabel(el, icon, label) {
+    if (!el) return;
+    el.textContent = '';
+    el.appendChild(makeUiIcon(icon));
+    el.appendChild(document.createTextNode(' ' + label));
+    el.classList.add('has-ui-icon');
+  }
+
+  function ensureMenuItems() {
+    const menu = document.getElementById('settingsMenu');
+    if (!menu) return;
+    let account = document.getElementById('menuAccount');
+    if (!account) {
+      account = document.createElement('a');
+      account.id = 'menuAccount';
+      account.href = '/membership.html';
+      setMenuLabel(account, 'user', '我的账户');
+      account.hidden = true;
+      const ai = menu.querySelector('#menuAi');
+      if (ai) menu.insertBefore(account, ai);
+      else menu.insertBefore(account, menu.firstChild);
+    }
+    let button = document.getElementById('menuLogout');
+    if (!button) {
+      button = document.createElement('button');
+      button.id = 'menuLogout';
+      button.type = 'button';
+      button.hidden = false;
+      setMenuLabel(button, 'user', '登录');
+      const ai = menu.querySelector('#menuAi');
+      if (ai) ai.after(button);
+      else menu.insertBefore(button, menu.firstChild);
     }
   }
 
-  /** 同步会话账户：更新导航入口、AI 令牌与额度（未登录时保持旧邀请码令牌） */
   function setAccountUI(user) {
     state.account = user || null;
-    $$('.nav-account-link').forEach((link) => {
-      link.textContent = user ? user.username : (link.closest('#navLinks') ? '登录 / 注册' : '登录');
-      link.href = user ? '/profile.html' : '/login.html';
-      link.title = user ? '我的账户：' + user.username : '登录 / 注册';
-    });
+    ensureMenuItems();
+    $$('.nav-account-link').forEach((link) => link.remove());
+    if (!user) {
+      const actions = document.querySelector('.nav-actions');
+      if (actions && !actions.querySelector('.nav-login-link')) {
+        const link = document.createElement('a');
+        link.className = 'btn btn-ghost nav-login-link';
+        link.href = '/login.html';
+        link.textContent = '登录';
+        const profileLink = actions.querySelector('.nav-profile-link');
+        actions.insertBefore(link, profileLink || actions.querySelector('.btn-start-desktop') || null);
+      }
+      const links = document.getElementById('navLinks');
+      if (links && !links.querySelector('.nav-login-link')) {
+        const link = document.createElement('a');
+        link.className = 'nav-login-link';
+        link.href = '/login.html';
+        link.textContent = '登录';
+        links.appendChild(link);
+      }
+    } else {
+      $$('.nav-login-link').forEach((link) => link.remove());
+    }
+    const account = document.getElementById('menuAccount');
+    if (account) {
+      account.href = '/membership.html';
+      account.hidden = !user;
+    }
+    const logout = document.getElementById('menuLogout');
+    if (logout) {
+      logout.hidden = false;
+      setMenuLabel(logout, user ? 'logout' : 'user', user ? '退出登录' : '登录');
+    }
   }
   async function refreshAccount() {
     try {
@@ -788,14 +812,17 @@
       try { await window.pageInit(); } catch (e) { console.error('[pageInit]', e); }
     }
   }
-  /* ---------- 动态背景层：流动渐变 + 漂浮光斑（纯视觉，不影响功能） ---------- */
+  /* ---------- 动态背景层：流动渐变 + 鼠标感应的光粒子（纯视觉，不影响功能） ---------- */
   function injectBgFx() {
     if (document.querySelector('.bg-fx')) return;
     const fx = document.createElement('div');
     fx.className = 'bg-fx';
     fx.setAttribute('aria-hidden', 'true');
-    fx.innerHTML = '<span class="aurora"></span><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>';
+    fx.innerHTML = '<canvas class="bg-canvas"></canvas><span class="aurora"></span><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>';
     document.body.insertBefore(fx, document.body.firstChild);
+    const darkPage = document.body.classList.contains('particles-page') || document.body.classList.contains('auth-page');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!darkPage && !reduced) startBgParticles(fx);
     // 顶部滚动进度条
     if (!document.querySelector('.scroll-progress')) {
       const bar = document.createElement('div');
@@ -803,7 +830,6 @@
       bar.setAttribute('aria-hidden', 'true');
       document.body.appendChild(bar);
     }
-    makeParticles(fx);
     if (!document.querySelector('.to-top')) {
       const t = document.createElement('button');
       t.className = 'to-top'; t.type = 'button'; t.setAttribute('aria-label', '回到顶部'); t.innerHTML = '↑';
@@ -898,23 +924,221 @@
     });
   }
 
-  /* ---------- 背景漂浮粒子（动态感） ---------- */
-  function makeParticles(wrap) {
-    if (!wrap) return;
-    const count = window.innerWidth > 900 ? 26 : 14;
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < count; i++) {
-      const p = document.createElement('span');
-      p.className = 'pdot';
-      const size = (3 + Math.random() * 5).toFixed(1);
-      p.style.width = size + 'px'; p.style.height = size + 'px';
-      p.style.left = (Math.random() * 100).toFixed(1) + '%';
-      p.style.animationDuration = (9 + Math.random() * 14).toFixed(1) + 's';
-      p.style.animationDelay = (-Math.random() * 20).toFixed(1) + 's';
-      p.style.opacity = (0.25 + Math.random() * 0.4).toFixed(2);
-      frag.appendChild(p);
+  /* ---------- 首页首屏光尘：贴合旅行主题的缓慢上浮与鼠标视差 ---------- */
+  function startHeroFx() {
+    const host = document.querySelector('.hero-desktop') || document.querySelector('#hero.hero');
+    if (!host || host.querySelector('.hero-canvas')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ambient = document.createElement('div');
+    ambient.className = 'hero-ambient';
+    ambient.setAttribute('aria-hidden', 'true');
+    host.appendChild(ambient);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'hero-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    host.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    const palette = [[13, 148, 136], [217, 119, 6], [255, 255, 255], [20, 184, 166]];
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let particles = [];
+    let raf = 0;
+    let last = 0;
+    const rand = (min, max) => min + Math.random() * (max - min);
+
+    function makeParticle() {
+      return {
+        x: rand(0, width),
+        y: rand(0, height),
+        vx: rand(-0.08, 0.08),
+        vy: rand(-0.34, -0.1),
+        r: rand(1.8, 3.8),
+        alpha: rand(0.35, 0.78),
+        phase: rand(0, Math.PI * 2),
+        depth: rand(0.35, 1.2),
+        color: (() => {
+          const pick = Math.random();
+          return pick < 0.42 ? palette[0] : (pick < 0.68 ? palette[1] : (pick < 0.84 ? palette[3] : palette[2]));
+        })()
+      };
     }
-    wrap.appendChild(frag);
+
+    function resize() {
+      const rect = host.getBoundingClientRect();
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = window.innerWidth > 900 ? 72 : 36;
+      particles = Array.from({ length: count }, makeParticle);
+    }
+
+    function draw() {
+      const parallaxX = pointer.tx * 10;
+      const parallaxY = pointer.ty * 8;
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        const twinkle = 0.7 + 0.3 * Math.sin(last * 0.0013 + p.phase);
+        ctx.globalAlpha = p.alpha * twinkle;
+        ctx.fillStyle = `rgb(${p.color[0]}, ${p.color[1]}, ${p.color[2]})`;
+        ctx.shadowColor = `rgba(${p.color[0]}, ${p.color[1]}, ${p.color[2]}, .7)`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x + parallaxX * p.depth, p.y + parallaxY * p.depth, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+
+    function step(timestamp) {
+      const dt = last ? Math.min(2.2, Math.max(0.35, (timestamp - last) / 16.67)) : 1;
+      last = timestamp;
+      pointer.tx += (pointer.x - pointer.tx) * 0.045;
+      pointer.ty += (pointer.y - pointer.ty) * 0.045;
+      for (const p of particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y < -8) { p.y = height + 8; p.x = rand(0, width); }
+        if (p.x < -8) p.x = width + 8;
+        if (p.x > width + 8) p.x = -8;
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      pointer.x = (event.clientX / window.innerWidth - 0.5) * 2;
+      pointer.y = (event.clientY / window.innerHeight - 0.5) * 2;
+    }, { passive: true });
+    window.addEventListener('resize', () => {
+      resize();
+      if (!raf) raf = requestAnimationFrame(step);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+      else if (!raf) raf = requestAnimationFrame(step);
+    });
+    resize();
+    raf = requestAnimationFrame(step);
+  }
+
+  /* ---------- 背景光粒子：跟随鼠标轻微避让，位于所有内容之下 ---------- */
+  function startBgParticles(wrap) {
+    if (window.innerWidth <= 900) return;
+    const canvas = wrap.querySelector('.bg-canvas');
+    const ctx = canvas && canvas.getContext('2d');
+    if (!ctx) return;
+    const pointer = { x: -999, y: -999, active: false };
+    const colors = [[13, 148, 136], [20, 184, 166], [249, 115, 22]];
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let particles = [];
+    let raf = 0;
+    let last = 0;
+
+    const rand = (min, max) => min + Math.random() * (max - min);
+
+    function makeParticle() {
+      return {
+        x: rand(0, width),
+        y: rand(0, height),
+        vx: rand(-0.22, 0.22),
+        vy: rand(-0.22, 0.22),
+        r: rand(1.4, 3.2),
+        alpha: rand(0.35, 0.7),
+        phase: rand(0, Math.PI * 2),
+        color: colors[Math.random() < 0.14 ? 2 : (Math.random() < 0.3 ? 1 : 0)]
+      };
+    }
+
+    function resize() {
+      const rect = wrap.getBoundingClientRect();
+      width = Math.max(1, rect.width || window.innerWidth);
+      height = Math.max(1, rect.height || window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.max(36, Math.min(84, Math.round((width * height) / 18000)));
+      particles = Array.from({ length: count }, makeParticle);
+      canvas.dataset.particles = String(count);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        const twinkle = 0.72 + 0.28 * Math.sin(last * 0.0012 + p.phase);
+        ctx.globalAlpha = p.alpha * twinkle;
+        ctx.fillStyle = `rgb(${p.color[0]}, ${p.color[1]}, ${p.color[2]})`;
+        ctx.shadowColor = `rgba(${p.color[0]}, ${p.color[1]}, ${p.color[2]}, .55)`;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+
+    function step(timestamp) {
+      const dt = last ? Math.min(2.2, Math.max(0.35, (timestamp - last) / 16.67)) : 1;
+      last = timestamp;
+      for (const p of particles) {
+        if (pointer.active) {
+          const dx = p.x - pointer.x;
+          const dy = p.y - pointer.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 145 && distance > 0.5) {
+            const force = (1 - distance / 145) * 0.03;
+            p.vx += (dx / distance) * force;
+            p.vy += (dy / distance) * force;
+          }
+        }
+        const speed = Math.hypot(p.vx, p.vy);
+        if (speed > 1.1) {
+          p.vx = (p.vx / speed) * 1.1;
+          p.vy = (p.vy / speed) * 1.1;
+        }
+        p.vx *= 0.994;
+        p.vy *= 0.994;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.x < -8) p.x = width + 8;
+        if (p.x > width + 8) p.x = -8;
+        if (p.y < -8) p.y = height + 8;
+        if (p.y > height + 8) p.y = -8;
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      pointer.active = true;
+    }, { passive: true });
+    window.addEventListener('pointerleave', () => { pointer.active = false; });
+    window.addEventListener('resize', () => {
+      resize();
+      if (!raf) raf = requestAnimationFrame(step);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!raf) {
+        raf = requestAnimationFrame(step);
+      }
+    });
+    resize();
+    raf = requestAnimationFrame(step);
   }
 
   /* ---------- 回到顶部按钮 ---------- */
@@ -930,6 +1154,7 @@
 
   async function init() {
     injectBgFx();
+    startHeroFx();
     observeReveal();
     // 老浏览器没有 IntersectionObserver 时，直接显示所有入场元素
     if (!revealIO) document.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('in'));
@@ -1265,7 +1490,13 @@
   }
 
   window.__jyhImgFallback = imgFallback;
-  window.app = { state, api, esc, toast, $, $$, imgFallback, setBg, updateAiHints, pollJob, normCity, findCityInList, cityAutocomplete, saveAsImage, saveAsImageParts, saveAsWord, aiPayload, resolveCity, cityKey, loadTripHistory, recordTrip, clearTripHistory, refreshAccount, setAccountUI };
+  window.app = { state, api, esc, toast, $, $$, imgFallback, setBg, updateAiHints, pollJob, normCity, findCityInList, cityAutocomplete, saveAsImage, saveAsImageParts, saveAsWord, aiPayload, resolveCity, cityKey, isGuest, loadTripHistory, recordTrip, clearTripHistory, refreshAccount, setAccountUI };
+
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || state.account) return;
+    if (location.pathname === '/login.html') return;
+    location.replace('/login.html?gate=1');
+  });
 
   document.addEventListener('DOMContentLoaded', init);
 })();

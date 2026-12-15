@@ -1,0 +1,304 @@
+body.membership-page {
+  background:
+    radial-gradient(ellipse at 16% 8%, rgba(13, 148, 136, .28), transparent 56%),
+    radial-gradient(ellipse at 86% 82%, rgba(249, 115, 22, .18), transparent 52%),
+    #061b18;
+}
+
+.membership-stage {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100vh - 160px);
+  display: grid;
+  place-items: center;
+  padding: 78px 20px 56px;
+  overflow: hidden;
+}
+
+.membership-stage::before,
+.membership-stage::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(760px, 80vw);
+  height: min(760px, 80vw);
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(76px);
+  opacity: .55;
+  will-change: transform;
+}
+
+.membership-stage::before {
+  top: -18%;
+  left: -10%;
+  background: conic-gradient(from 120deg, rgba(45, 212, 191, .52), rgba(56, 189, 248, .12), rgba(249, 115, 22, .34), rgba(45, 212, 191, .52));
+  animation: membershipAurora 22s linear infinite;
+}
+
+.membership-stage::after {
+  right: -12%;
+  bottom: -24%;
+  background: conic-gradient(from 300deg, rgba(249, 115, 22, .38), rgba(45, 212, 191, .46), rgba(168, 85, 247, .16), rgba(249, 115, 22, .38));
+  animation: membershipAurora 28s linear infinite reverse;
+}
+
+.membership-card {
+  position: relative;
+  isolation: isolate;
+  width: min(680px, 100%);
+  padding: clamp(26px, 3.4vw, 36px);
+  overflow: hidden;
+  border: 1px solid rgba(153, 246, 228, .34);
+  border-radius: 26px;
+  background: rgba(255, 253, 248, .9);
+  color: var(--ink);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .72);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  backdrop-filter: blur(22px) saturate(130%);
+}
+
+.membership-card::before {
+  content: "";
+  position: absolute;
+  inset: -55%;
+  z-index: -1;
+  background: conic-gradient(from 40deg, transparent 0 28%, rgba(45, 212, 191, .22) 38%, rgba(249, 115, 22, .16) 48%, transparent 60% 100%);
+  animation: membershipAurora 16s linear infinite;
+  opacity: .7;
+}
+
+.membership-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes membershipAurora {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .membership-stage::before,
+  .membership-stage::after,
+  .membership-card::before {
+    animation: none;
+  }
+}
+
+.membership-eyebrow {
+  margin: 0 0 4px;
+  color: var(--primary);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+
+.membership-card h1 {
+  margin: 0 0 10px;
+  font-size: clamp(1.7rem, 3.6vw, 2.15rem);
+  letter-spacing: -.03em;
+}
+
+.membership-lead {
+  margin: 0 0 18px;
+  color: var(--ink-soft);
+  line-height: 1.8;
+}
+
+.membership-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(13, 148, 136, .18);
+  border-radius: 14px;
+  background: rgba(240, 253, 250, .7);
+  color: var(--ink-soft);
+  font-size: .9rem;
+  line-height: 1.7;
+}
+
+.membership-usage-label {
+  color: var(--primary-dark);
+  font-weight: 800;
+}
+
+.membership-usage a {
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
+.membership-redeem {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(13, 148, 136, .16);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .52);
+}
+
+.membership-redeem-label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--primary-dark);
+  font-size: .8rem;
+  font-weight: 800;
+}
+
+.membership-redeem-row {
+  display: flex;
+  gap: 8px;
+}
+
+.membership-redeem-row input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(16, 58, 54, .16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .82);
+  color: var(--ink);
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.membership-redeem-row input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, .12);
+}
+
+.membership-redeem-row .btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 20px;
+}
+
+.membership-redeem-status {
+  min-height: 18px;
+  margin: 7px 0 0;
+  color: var(--ink-soft);
+  font-size: .8rem;
+}
+
+.membership-section-title {
+  margin: 20px 0 10px;
+  font-size: .9rem;
+  font-weight: 800;
+  color: var(--primary-dark);
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 10px;
+}
+
+.membership-card .plan-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  margin-bottom: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.membership-card .plan-option:has(input:checked) {
+  border-color: var(--primary, #0f766e);
+  background: #edf7f4;
+}
+
+.membership-card .plan-option input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--primary, #0f766e);
+}
+
+.membership-card .plan-copy {
+  display: grid;
+  gap: 3px;
+}
+
+.membership-card .plan-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.membership-card .plan-copy small {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.membership-card .plan-price {
+  color: var(--ink-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.membership-card .plan-price strong {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.membership-card .billing-proof {
+  margin-top: 12px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: rgba(240, 253, 250, .8);
+}
+
+.membership-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.membership-actions .btn {
+  min-height: 48px;
+}
+
+.membership-note {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: .84rem;
+  line-height: 1.7;
+}
+
+.membership-status {
+  min-height: 22px;
+  margin-top: 12px;
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .membership-stage {
+    padding: 76px 14px 40px;
+  }
+
+  .membership-card {
+    padding: 24px 18px;
+    border-radius: 22px;
+  }
+
+  .plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .membership-card .plan-option {
+    align-items: flex-start;
+  }
+
+  .membership-actions .btn {
+    width: 100%;
+  }
+}

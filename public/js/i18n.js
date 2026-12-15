@@ -7,7 +7,6 @@
   const LANG_KEY = 'jyh_lang';
   const DICT = {
  "家游汇": "Family Trip Hub",
- "🏡 家游汇": "🏡 Family Trip Hub",
  "家游汇 · 家庭旅游推荐与攻略": "Family Trip Hub · Family Travel Guides",
  "首页": "Home",
  "🏠 首页": "🏠 Home",
@@ -41,8 +40,8 @@
  "关闭": "Close",
  "回到顶部": "Back to top",
  "减少动态": "Reduce motion",
- "🏡 家游汇 · 让每一次家庭旅行都充满美好回忆": "🏡 Family Trip Hub · Make every family journey a good memory",
- "🏡 家游汇 · 家庭旅游推荐与攻略选择 — 仅供学习研究与技术交流，严禁商业用途；请遵守中国法律法规及 12306 官方相关规定，合理合规使用": "🏡 Family Trip Hub · Family travel recommendations and guides — for learning, research and technical exchange only; commercial use is strictly prohibited. Please comply with Chinese laws and 12306 official regulations.",
+ "家游汇 · 让每一次家庭旅行都充满美好回忆": "Family Trip Hub · Make every family journey a good memory",
+ "家游汇 · 家庭旅游推荐与攻略选择 — 仅供学习研究与技术交流，严禁商业用途；请遵守中国法律法规及 12306 官方相关规定，合理合规使用": "Family Trip Hub · Family travel recommendations and guides — for learning, research and technical exchange only; commercial use is strictly prohibited. Please comply with Chinese laws and 12306 official regulations.",
  "AI 驱动的家庭旅行助手": "AI-powered family travel assistant",
  "带上爸妈和孩子": "Bring your parents and kids",
  "一起去看世界": " to see the world together",
@@ -573,7 +572,7 @@
  "下载高清海报": "Download poster",
  "当前为真实照片杂志排版；AI 纸感插画将在后续版本接入。": "This version uses a real-photo editorial layout. AI paper-cut illustration is coming later.",
  "旅行海报与收藏保存在当前浏览器；文旅热点仅展示摘要并跳转至原始页面。": "Travel posters and favourites are stored in this browser. Travel stories only show summaries and links to the original pages.",
- "🏡 家游汇 · 发现下一站": "🏡 Family Trip Hub · Discover Your Next Stop",
+ "家游汇 · 发现下一站": "Family Trip Hub · Discover Your Next Stop",
  "🛠️ AI 行程管家": "🛠️ AI Itinerary Steward",
  "💬 AI 主理人问答": "💬 AI Travel Assistant",
  "修改行程": "Modify trip",
