@@ -77,6 +77,10 @@ run_root rm -f \
   "$APP_DIR/public/plan-map-lab.html" "$APP_DIR/public/js/plan-map-lab.js" \
   "$APP_DIR/public/route-lab.html" "$APP_DIR/public/js/route-lab.js"
 run_root tar --force-local -xzf "$ARCHIVE" -C "$APP_DIR"
+# 发现页周更缓存由服务器持续采集，发布包里的旧种子不应覆盖它。
+if run_root tar --force-local -tzf "$BACKUP_FILE" | grep -qx './data/discovery-news.json'; then
+  run_root tar --force-local -xzf "$BACKUP_FILE" -C "$APP_DIR" ./data/discovery-news.json
+fi
 if [ -n "$DEPLOY_REVISION" ]; then
   printf '%s\n' "$DEPLOY_REVISION" | run_root tee "$APP_DIR/.deploy-revision" >/dev/null
 fi
