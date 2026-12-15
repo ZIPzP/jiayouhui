@@ -85,10 +85,9 @@
         const kind = (meal || enMeal || foodPlace) ? '餐饮' : (type || '行程');
         const foodSpecific = !!(mealName && (FOOD_SUFFIX.test(mealName) || /(街|巷|村|镇|广场|楼|店|斋)/.test(mealName)));
         const transportText = /(乘高铁|乘火车|高铁|动车|航班|飞机|机场|车站|南站|东站|西站|北站|乘车|自驾|大巴)/.test(raw);
-        const hubMatches = [...raw.matchAll(/([\u4e00-\u9fa5A-Za-z]{2,12}(?:南站|东站|西站|北站|站|机场))/g)]
+        const hubMatches = [...raw.split(/[；;。]/)[0].matchAll(/([\u4e00-\u9fa5A-Za-z]{2,12}(?:南站|东站|西站|北站|站|机场))(?!路)/g)]
           .map((match) => match[1].replace(/^(?:从|到|在|前往|抵达|乘|坐|飞往|飞至|高铁|动车|火车|航班|飞机|去)+/, '').trim())
-          .filter(Boolean);
-        const stationMatch = hubMatches.length ? hubMatches[0] : null;
+          .filter((hub) => hub && !/^(?:出发机场|到达机场|机场|机场路)$/.test(hub) && !/区机场$/.test(hub));
         const push = (kw, k, specific = foodSpecific) => {
           if (!kw) return;
           const key = kw.toLowerCase();
@@ -192,8 +191,12 @@
             return;
           }
           if (state !== 'complete') return resolve(null);
-          const pois = (result && result.poiList && result.poiList.pois) || [];
-          if (!pois.length) return resolve(null);
+          const rawPois = (result && result.poiList && result.poiList.pois) || [];
+          if (!rawPois.length) return resolve(null);
+          const parsed = kind === '交通'
+            ? rawPois.filter((poi) => !/公交站|地铁站|停车场|大巴|专线/.test(poi.name || ''))
+            : rawPois;
+          const pois = parsed.length ? parsed : rawPois;
           const best = pois
             .map((poi) => ({ poi, score: scorePoi(poi, keyword, city, kind) }))
             .sort((a, b) => b.score - a.score)[0];
