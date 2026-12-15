@@ -59,6 +59,7 @@
     // 从「玉龙雪山乘大索道」「丽江古城石板路」这类描述中取地点主体
     s = s.replace(/(.{1,})(乘|登|住|感受|品尝|享用|前往|到达|游览|体验|漫步|慢逛|参观|打卡|拍照|游船|游园|高原湖泊|湖泊|小桥流水|湿地观鸟|骑马划船|特色客栈|特色晚餐).*$/, '$1').trim();
     if (/(?:出发|启程|离开)$/.test(s)) return '';
+    if (/(?:上午|下午|晚上)(?:漫步|游览|自由活动)?$/.test(s)) return '';
     if (/[与和及、]$/.test(s)) return '';
     if (/(老街|步行街|美食街|小吃街)/.test(s) && s.length >= 6) return '';
     if (/(途中简餐|沿途简餐|服务区简餐)/.test(s)) return '';
@@ -194,7 +195,7 @@
           const rawPois = (result && result.poiList && result.poiList.pois) || [];
           if (!rawPois.length) return resolve(null);
           const parsed = kind === '交通'
-            ? rawPois.filter((poi) => !/公交站|地铁站|停车场|大巴|专线/.test(poi.name || ''))
+            ? rawPois.filter((poi) => !/公交站|地铁站|停车场|大巴|专线|公安|分局|派出所/.test(poi.name || ''))
             : rawPois;
           const pois = parsed.length ? parsed : rawPois;
           const best = pois
@@ -645,7 +646,7 @@
       const seenApprox = new Set();
       const approxCandidates = unlocated.filter((item) => {
         if (!centers[clean(item.city) || city]) return false;
-        if (item.type === '交通') return false;
+        if (item.type === '交通' || item.type === '自由活动') return false;
         if (item.type === '餐饮' && !item.foodSpecific) return false;
         const key = (clean(item.city) || city) + '|' + clean(item.keyword).toLowerCase();
         if (seenApprox.has(key)) return false;
