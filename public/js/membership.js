@@ -52,9 +52,18 @@
   }
 
   function applyPlanTheme() {
-    const selected = document.querySelector('input[name="membershipPlan"]:checked');
-    const value = selected ? selected.value : '';
-    document.body.classList.toggle('membership-gold', /年卡|450/.test(value));
+    document.body.classList.remove('membership-gold');
+    document.querySelectorAll('.plan-option').forEach((card) => {
+      const radio = card.querySelector('input[name="membershipPlan"]');
+      const select = card.querySelector('.plan-select');
+      const selected = Boolean(radio && radio.checked);
+      card.classList.toggle('is-selected', selected);
+      if (select) {
+        select.classList.toggle('is-selected', selected);
+        select.setAttribute('aria-pressed', String(selected));
+        select.textContent = selected ? '已选择' : '选择此方案';
+      }
+    });
   }
 
   function recordIntent() {
@@ -111,6 +120,18 @@
   }
 
   button?.addEventListener('click', recordIntent);
+  document.querySelectorAll('.plan-select').forEach((select) => {
+    select.addEventListener('click', () => {
+      const card = select.closest('.plan-option');
+      const radio = card && card.querySelector('input[name="membershipPlan"]');
+      if (!radio) return;
+      if (!radio.checked) {
+        radio.checked = true;
+        radio.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      applyPlanTheme();
+    });
+  });
   document.querySelectorAll('input[name="membershipPlan"]').forEach((radio) => {
     radio.addEventListener('change', applyPlanTheme);
   });
