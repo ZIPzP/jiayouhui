@@ -93,8 +93,13 @@
         const kind = (meal || enMeal || foodPlace) ? '餐饮' : (type || '行程');
         const foodSpecific = !!(mealName && (FOOD_SUFFIX.test(mealName) || /(街|巷|村|镇|广场|楼|店|斋)/.test(mealName)));
         const transportText = /(乘高铁|乘火车|高铁|动车|航班|飞机|机场|车站|南站|东站|西站|北站|乘车|自驾|大巴)/.test(raw);
-        const hubMatches = [...raw.split(/[；;。]/)[0].matchAll(/([\u4e00-\u9fa5A-Za-z]{2,12}(?:南站|东站|西站|北站|站|机场))(?!路)/g)]
-          .map((match) => match[1].replace(/^(?:从|到|在|前往|抵达|乘|坐|飞往|飞至|高铁|动车|火车|航班|飞机|去)+/, '').trim())
+        const hubMatches = [...raw.split(/[；;。]/)[0].matchAll(/([\u4e00-\u9fa5A-Za-z]{2,12}?(?:南站|东站|西站|北站|站|机场))(?!路)/g)]
+          .map((match) => {
+            let hub = match[1].trim();
+            let prev;
+            do { prev = hub; hub = hub.replace(/^(?:从|到|在|前往|抵达|乘|坐|飞往|飞至|高铁|动车|火车|航班|飞机|去)+/, '').trim(); } while (hub !== prev);
+            return hub;
+          })
           .filter((hub) => hub && !/^(?:出发机场|到达机场|机场|机场路)$/.test(hub) && !/区机场$/.test(hub));
         const push = (kw, k, specific = foodSpecific) => {
           if (!kw) return;
@@ -562,7 +567,9 @@
       // 行程数据若已给出返程枢纽（规则引擎会写入 returnHub），优先使用完整官方名称；
       // 否则从 transportPlan.inbound 中提取出发枢纽，避免把其他城市退化成“成都站”“北京机场”这类短名。
       const inboundText = String((data && data.transportPlan && (data.transportPlan.inbound || data.transportPlan.outbound)) || '');
-      const inboundHub = (inboundText.match(/([\u4e00-\u9fa5A-Za-z]{2,12}(?:南站|东站|西站|北站|站|机场))(?!路)/) || [])[1] || '';
+      let inboundHub = (inboundText.match(/([\u4e00-\u9fa5A-Za-z]{2,12}?(?:南站|东站|西站|北站|站|机场))(?!路)/) || [])[1] || '';
+      let inboundPrev;
+      do { inboundPrev = inboundHub; inboundHub = inboundHub.replace(/^(?:从|到|在|前往|抵达|乘|坐|飞往|飞至|高铁|动车|火车|航班|飞机|去)+/, '').trim(); } while (inboundHub !== inboundPrev);
       const returnHub = day.returnHub || inboundHub || hubLabels[dayCity] || (dayCity + (isFlight ? '机场' : '站'));
       const isReturn = !!day.isReturn || /返程|返家|travel home|heading home/i.test(day.title || '');
       const drawableCount = () => day.stops.filter((stop) => stop.type !== '餐饮' || stop.foodSpecific).length;
