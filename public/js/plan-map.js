@@ -714,7 +714,7 @@
         const isTransit = item.type === '交通';
         const marker = new AMap.Marker({
           position,
-          title: (item.type === '交通' && item.keyword) ? item.keyword : item.poi.name,
+          title: (item.keyword && /机场$/.test(item.keyword)) ? item.keyword : item.poi.name,
           content: `<div class="plan-map-pin${isApprox ? ' approx' : ''}${isFood ? ' food' : ''}${isFree ? ' free' : ''}${isTransit ? ' transit' : ''}" style="--c:${item.color}">${isApprox ? '≈' : (isTransit ? '🚄' : (isFree ? '☕' : (isFood ? '🍜' : item.day)))}</div>`,
           offset: new AMap.Pixel(-13, -13),
           label: { content: `<span class="plan-map-label">D${item.day} · ${typeLabel}</span>`, direction: 'top' }
