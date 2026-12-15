@@ -67,6 +67,7 @@
     if (/(老街|步行街|美食街|小吃街)/.test(s) && s.length >= 6) return '';
     if (/(途中简餐|沿途简餐|服务区简餐)/.test(s)) return '';
     if (s.length > 18) s = s.slice(0, 18);
+    if (/周边$|附近$/.test(s)) return '';
     if (!s || GENERIC.test(s) || GENERIC_ONLY.test(s) || GENERIC_MEAL_PLACE.test(s) || (GENERIC_PREFIX.test(s) && s.length < 20)) return '';
     return s;
   }
