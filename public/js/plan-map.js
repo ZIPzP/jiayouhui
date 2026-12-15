@@ -690,6 +690,10 @@
         groupsByDay.set(day.day, { day: day.day, title: day.title || '', city: day.city || '', color: DAY_COLORS[dayIndex % DAY_COLORS.length], path: [], cityPath: [], transferSegments: [], markers: [], items: [] });
       });
       mapped.forEach((item, index) => {
+        const poiName = clean(item.poi.name || '');
+        if (/(?:市区|城区|市中心)$/.test(poiName)) return;
+        if (/^[\u4e00-\u9fa5]{2,4}市$/.test(poiName)) return;
+        if (/^(?:[\u4e00-\u9fa5]{2,8})(?:省|自治区)[\u4e00-\u9fa5]{2,4}市$/.test(poiName)) return;
         const position = [item.poi.lng, item.poi.lat];
         const enNow = !!(window.i18n && window.i18n.lang === 'en');
         const isApprox = !!item.approx;
