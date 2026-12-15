@@ -396,3 +396,17 @@ test('三亚到南宁途经行程写明机场全称且不使用泛化地点', ()
   assert.match(text, /南宁吴圩国际机场/);
   assert.doesNotMatch(text, /南宁老街|途中简餐/);
 });
+
+test('其他目的地也使用真实机场车站全称', () => {
+  const list = require('../data/destinations.json').destinations;
+  const chengdu = list.find((d) => d.name === '成都');
+  const guilin = list.find((d) => d.name === '桂林');
+  const base = { startDate: '2026-12-20', days: 3, travelTime: '上午', elderly: 1, adults: 2, children: 1, dietary: ['无特别忌口'], budget: '舒适型', pace: '轻松慢游', accommodation: '连锁酒店', interests: [], notes: '', waypoints: [] };
+  const byAir = JSON.stringify(planner.rulePlan({ ...base, destination: chengdu, origin: '北京', transport: '飞机' }, 'zh'));
+  assert.match(byAir, /北京首都国际机场/);
+  assert.match(byAir, /成都双流国际机场/);
+  assert.doesNotMatch(byAir, /成都机场/);
+  const byRail = JSON.stringify(planner.rulePlan({ ...base, destination: guilin, origin: '上海', transport: '高铁' }, 'zh'));
+  assert.match(byRail, /上海虹桥站/);
+  assert.match(byRail, /桂林北站/);
+});
