@@ -52,16 +52,20 @@
   }
 
   function applyPlanTheme() {
-    document.body.classList.remove('membership-gold');
+    const selected = document.querySelector('input[name="membershipPlan"]:checked');
+    const selectedCard = selected ? selected.closest('.plan-option') : null;
+    const theme = selectedCard && selectedCard.dataset.plan ? selectedCard.dataset.plan : 'annual';
+    document.body.classList.remove('membership-gold', 'plan-theme-annual', 'plan-theme-p45', 'plan-theme-p150', 'plan-theme-p450');
+    document.body.classList.add(`plan-theme-${theme}`);
     document.querySelectorAll('.plan-option').forEach((card) => {
       const radio = card.querySelector('input[name="membershipPlan"]');
       const select = card.querySelector('.plan-select');
-      const selected = Boolean(radio && radio.checked);
-      card.classList.toggle('is-selected', selected);
+      const isSelected = Boolean(radio && radio.checked);
+      card.classList.toggle('is-selected', isSelected);
       if (select) {
-        select.classList.toggle('is-selected', selected);
-        select.setAttribute('aria-pressed', String(selected));
-        select.textContent = selected ? '已选择' : '选择此方案';
+        select.classList.toggle('is-selected', isSelected);
+        select.setAttribute('aria-pressed', String(isSelected));
+        select.textContent = isSelected ? '已选择' : '选择此方案';
       }
     });
   }

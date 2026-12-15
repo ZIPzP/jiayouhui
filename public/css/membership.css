@@ -4,11 +4,47 @@
   inherits: false;
 }
 
+@property --bg-a { syntax: "<color>"; inherits: true; initial-value: rgba(13, 148, 136, .38); }
+@property --bg-b { syntax: "<color>"; inherits: true; initial-value: rgba(45, 212, 191, .22); }
+@property --theme-a { syntax: "<color>"; inherits: true; initial-value: rgba(45, 212, 191, .55); }
+@property --theme-b { syntax: "<color>"; inherits: true; initial-value: rgba(56, 189, 248, .18); }
+@property --theme-c { syntax: "<color>"; inherits: true; initial-value: rgba(13, 148, 136, .42); }
+
 body.membership-page {
+  --bg-a: rgba(13, 148, 136, .38);
+  --bg-b: rgba(45, 212, 191, .22);
+  --theme-a: rgba(45, 212, 191, .55);
+  --theme-b: rgba(56, 189, 248, .18);
+  --theme-c: rgba(13, 148, 136, .42);
   background:
-    radial-gradient(ellipse at 16% 8%, rgba(13, 148, 136, .28), transparent 56%),
-    radial-gradient(ellipse at 86% 82%, rgba(249, 115, 22, .18), transparent 52%),
+    radial-gradient(ellipse at 16% 8%, var(--bg-a), transparent 56%),
+    radial-gradient(ellipse at 86% 82%, var(--bg-b), transparent 52%),
     #061b18;
+  transition: --bg-a .8s ease, --bg-b .8s ease, --theme-a .8s ease, --theme-b .8s ease, --theme-c .8s ease;
+}
+
+body.membership-page.plan-theme-p45 {
+  --bg-a: rgba(14, 116, 144, .48);
+  --bg-b: rgba(56, 189, 248, .26);
+  --theme-a: rgba(56, 189, 248, .58);
+  --theme-b: rgba(14, 165, 233, .2);
+  --theme-c: rgba(14, 116, 144, .44);
+}
+
+body.membership-page.plan-theme-p150 {
+  --bg-a: rgba(91, 33, 182, .46);
+  --bg-b: rgba(167, 139, 250, .26);
+  --theme-a: rgba(167, 139, 250, .6);
+  --theme-b: rgba(91, 33, 182, .22);
+  --theme-c: rgba(76, 29, 149, .44);
+}
+
+body.membership-page.plan-theme-p450 {
+  --bg-a: rgba(180, 120, 20, .46);
+  --bg-b: rgba(251, 191, 36, .26);
+  --theme-a: rgba(253, 224, 71, .62);
+  --theme-b: rgba(249, 115, 22, .24);
+  --theme-c: rgba(180, 120, 20, .46);
 }
 
 .membership-stage {
@@ -39,15 +75,17 @@ body.membership-page {
 .membership-stage::before {
   top: -18%;
   left: -10%;
-  background: conic-gradient(from 120deg, rgba(45, 212, 191, .52), rgba(56, 189, 248, .12), rgba(249, 115, 22, .34), rgba(45, 212, 191, .52));
+  background: conic-gradient(from 120deg, var(--theme-a), var(--theme-b), var(--theme-c), var(--theme-a));
   animation: membershipAurora 22s linear infinite;
+  transition: --theme-a .8s ease, --theme-b .8s ease, --theme-c .8s ease;
 }
 
 .membership-stage::after {
   right: -12%;
   bottom: -24%;
-  background: conic-gradient(from 300deg, rgba(249, 115, 22, .38), rgba(45, 212, 191, .46), rgba(168, 85, 247, .16), rgba(249, 115, 22, .38));
+  background: conic-gradient(from 300deg, var(--theme-b), var(--theme-a), var(--theme-c), var(--theme-b));
   animation: membershipAurora 28s linear infinite reverse;
+  transition: --theme-a .8s ease, --theme-b .8s ease, --theme-c .8s ease;
 }
 
 .membership-card {
@@ -58,12 +96,12 @@ body.membership-page {
   overflow: hidden;
   border: 1px solid rgba(153, 246, 228, .34);
   border-radius: 24px;
-  background: rgba(255, 253, 248, .92);
+  background: linear-gradient(145deg, rgba(255, 253, 248, .84), rgba(243, 253, 249, .7));
   color: var(--ink);
   box-shadow: 0 26px 70px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .72);
-  -webkit-backdrop-filter: blur(22px) saturate(130%);
-  backdrop-filter: blur(22px) saturate(130%);
-  transition: border-color .8s ease, box-shadow .8s ease;
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  transition: border-color .8s ease, box-shadow .8s ease, background .8s ease;
 }
 
 .membership-card::before {
@@ -71,8 +109,9 @@ body.membership-page {
   position: absolute;
   inset: -55%;
   z-index: -1;
-  background: conic-gradient(from 40deg, transparent 0 28%, rgba(45, 212, 191, .18) 38%, rgba(249, 115, 22, .12) 48%, transparent 60% 100%);
+  background: conic-gradient(from 40deg, transparent 0 28%, var(--theme-a) 38%, var(--theme-c) 48%, transparent 60% 100%);
   animation: membershipAurora 16s linear infinite;
+  transition: --theme-a .8s ease, --theme-c .8s ease;
   opacity: .55;
 }
 
@@ -280,32 +319,34 @@ body.membership-page {
   padding: 18px 15px 14px;
   border: 1px solid rgba(148, 163, 184, .18);
   border-radius: 16px;
-  background: linear-gradient(160deg, rgba(11, 28, 26, .97), rgba(7, 18, 17, .96));
+  background: linear-gradient(160deg, rgba(11, 28, 26, .82), rgba(7, 18, 17, .76));
   color: #f8fafc;
   cursor: default;
   overflow: hidden;
   isolation: isolate;
-  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background .35s ease;
 }
 
 .membership-card .plan-option[data-plan="annual"] {
   --plan-accent: #2dd4bf;
-  background: linear-gradient(155deg, rgba(13, 148, 136, .42), rgba(4, 30, 27, .98) 52%, rgba(5, 20, 18, .98));
+  background: linear-gradient(155deg, rgba(13, 148, 136, .58), rgba(4, 30, 27, .82) 52%, rgba(5, 20, 18, .74));
 }
 
 .membership-card .plan-option[data-plan="p45"] {
   --plan-accent: #38bdf8;
-  background: linear-gradient(155deg, rgba(14, 116, 144, .45), rgba(5, 25, 38, .98) 52%, rgba(5, 16, 26, .98));
+  background: linear-gradient(155deg, rgba(14, 116, 144, .6), rgba(5, 25, 38, .82) 52%, rgba(5, 16, 26, .74));
 }
 
 .membership-card .plan-option[data-plan="p150"] {
   --plan-accent: #a78bfa;
-  background: linear-gradient(155deg, rgba(91, 33, 182, .42), rgba(24, 12, 45, .98) 52%, rgba(14, 8, 28, .98));
+  background: linear-gradient(155deg, rgba(91, 33, 182, .58), rgba(24, 12, 45, .84) 52%, rgba(14, 8, 28, .76));
 }
 
 .membership-card .plan-option[data-plan="p450"] {
   --plan-accent: #fbbf24;
-  background: linear-gradient(155deg, rgba(180, 120, 20, .62), rgba(60, 38, 6, .98) 55%, rgba(28, 18, 4, .98));
+  background: linear-gradient(155deg, rgba(180, 120, 20, .72), rgba(60, 38, 6, .88) 55%, rgba(28, 18, 4, .8));
 }
 
 .membership-card .plan-option::before {
@@ -357,23 +398,10 @@ body.membership-page {
   pointer-events: none;
 }
 
-.plan-badge {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #0f766e, #14b8a6);
-  color: #fff;
-  font-size: .62rem;
-  font-weight: 800;
-  line-height: 1.5;
-}
-
 .membership-card .plan-copy {
   display: grid;
   gap: 4px;
-  padding-top: 22px;
+  padding-top: 0;
   padding-right: 8px;
 }
 
@@ -457,6 +485,16 @@ body.membership-page {
 
 @keyframes planEdge {
   to { --plan-angle: 360deg; }
+}
+
+.membership-card .plan-option.is-selected {
+  animation: planPick .46s cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes planPick {
+  0% { transform: scale(.985); }
+  45% { transform: translateY(-4px) scale(1.022); }
+  100% { transform: translateY(0) scale(1); }
 }
 
 .membership-actions {
