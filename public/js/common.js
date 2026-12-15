@@ -699,6 +699,34 @@
       setMenuLabel(logout, user ? 'logout' : 'user', user ? '退出登录' : '登录');
     }
   }
+  function clearUserAutofill() {
+    const username = state.account && String(state.account.username || '').trim();
+    if (!username) return;
+    $$('input, textarea').forEach((el) => {
+      if (el.closest('#loginForm, #registerForm, .auth-card')) return;
+      if (['password', 'number', 'date', 'radio', 'checkbox', 'file', 'hidden'].includes(el.type)) return;
+      if (String(el.value || '').trim() === username) {
+        el.value = '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  }
+  function initAutofillGuard() {
+    $$('input, textarea').forEach((el) => {
+      if (el.closest('#loginForm, #registerForm, .auth-card')) return;
+      if (['password', 'number', 'date', 'radio', 'checkbox', 'file', 'hidden'].includes(el.type)) return;
+      el.setAttribute('autocomplete', 'off');
+      el.setAttribute('autocapitalize', 'off');
+      el.setAttribute('spellcheck', 'false');
+      el.setAttribute('data-lpignore', 'true');
+      el.addEventListener('focus', () => setTimeout(clearUserAutofill, 30));
+    });
+    document.addEventListener('focusin', (e) => {
+      if (e.target && e.target.matches && e.target.matches('input, textarea')) setTimeout(clearUserAutofill, 30);
+    });
+    window.addEventListener('pageshow', () => setTimeout(clearUserAutofill, 50));
+    setTimeout(clearUserAutofill, 800);
+  }
   async function refreshAccount() {
     try {
       const r = await api('/api/auth/me');
@@ -710,6 +738,7 @@
         }
         if (r.usage) state.aiUsage = r.usage;
         updateAiHints();
+        clearUserAutofill();
       } else {
         setAccountUI(null);
       }
@@ -1185,6 +1214,7 @@
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     ensureShell();
     ensureProfileEntry();
+    initAutofillGuard();
     refreshAccount();
     applyElderly();
     adaptLegacyMobileNav();
