@@ -80,6 +80,7 @@
     (data && data.days || []).forEach((day) => {
       const stops = [];
       const seen = new Set();
+      const dayCityName = clean(day.city);
       const add = (text, time, type) => {
         const raw = clean(text);
         const meal = raw.match(/^(早餐|午餐|晚餐|用餐)[：:]\s*(.+)$/);
@@ -94,6 +95,7 @@
           .filter((hub) => hub && !/^(?:出发机场|到达机场|机场|机场路)$/.test(hub) && !/区机场$/.test(hub));
         const push = (kw, k, specific = foodSpecific) => {
           if (!kw) return;
+          if (k !== '餐饮' && (kw === dayCityName || /^(?:.{2,8})(?:市区|城区|市中心)$/.test(kw))) return;
           const key = kw.toLowerCase();
           const typeSeen = globalSeen[k] || (globalSeen[k] = new Set());
           const dupGlobal = k === '餐饮' ? false : [...typeSeen].some((x) => x === key || (x.length >= 2 && key.length >= 2 && (x.includes(key) || key.includes(x))));
