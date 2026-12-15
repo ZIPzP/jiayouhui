@@ -552,7 +552,10 @@
         if (prepend) day.stops.unshift(stop);
         else day.stops.push(stop);
       };
-      const returnHub = dayCity + (isFlight ? '机场' : '站');
+      const hubLabels = isFlight
+        ? { '三亚': '三亚凤凰国际机场', '南宁': '南宁吴圩国际机场' }
+        : { '三亚': '三亚站', '南宁': '南宁东站' };
+      const returnHub = hubLabels[dayCity] || (dayCity + (isFlight ? '机场' : '站'));
       const isReturn = !!day.isReturn || /返程|返家|travel home|heading home/i.test(day.title || '');
       const drawableCount = () => day.stops.filter((stop) => stop.type !== '餐饮' || stop.foodSpecific).length;
       if (isReturn) {
