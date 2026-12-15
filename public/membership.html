@@ -11,11 +11,10 @@
   <meta name="theme-color" content="#0D9488" />
   <link rel="stylesheet" href="/css/style.css?v=20261215fx3" />
   <link rel="stylesheet" href="/css/particles-page.css?v=20261206glass1" />
-  <link rel="stylesheet" href="/css/membership.css?v=20261215fx3" />
+  <link rel="stylesheet" href="/css/membership.css?v=20261215fx4" />
 </head>
 <body class="particles-page membership-page">
   <canvas id="pageParticles" aria-hidden="true"></canvas>
-  <div class="membership-gold-glow" aria-hidden="true"></div>
   <header class="nav" id="topnav">
     <div class="nav-inner">
       <a class="brand" href="/"><img class="brand-svg" src="/images/brand-mark.svg" alt="" width="32" height="32" /><span>家游汇</span></a>
@@ -88,39 +87,43 @@
         <div class="membership-main">
           <h2 class="membership-section-title">选择充值方案</h2>
           <div class="plan-grid">
-          <label class="plan-option plan-featured">
-            <input type="radio" name="membershipPlan" value="家庭 AI 年卡 600点 ¥68/年" checked />
+          <div class="plan-option plan-featured" data-plan="annual">
+            <input type="radio" name="membershipPlan" value="家庭 AI 年卡 600点 ¥68/年" checked aria-hidden="true" tabindex="-1" />
             <span class="plan-badge">推荐</span>
             <span class="plan-copy">
               <strong>家庭 AI 年卡</strong>
               <small>600 点一次到账 · 约 200 次完整规划</small>
             </span>
             <span class="plan-price"><strong>68</strong>元 / 年</span>
-          </label>
-          <label class="plan-option">
-            <input type="radio" name="membershipPlan" value="AI 体验包 45 点 ¥9.9" />
+            <button class="plan-select is-selected" type="button" aria-pressed="true">已选择</button>
+          </div>
+          <div class="plan-option" data-plan="p45">
+            <input type="radio" name="membershipPlan" value="AI 体验包 45 点 ¥9.9" aria-hidden="true" tabindex="-1" />
             <span class="plan-copy">
               <strong>45 点 AI 体验包</strong>
               <small>约 15 次完整规划</small>
             </span>
             <span class="plan-price"><strong>9.9</strong>元</span>
-          </label>
-          <label class="plan-option">
-            <input type="radio" name="membershipPlan" value="AI 常用包 150 点 ¥24.9" />
+            <button class="plan-select" type="button" aria-pressed="false">选择此方案</button>
+          </div>
+          <div class="plan-option" data-plan="p150">
+            <input type="radio" name="membershipPlan" value="AI 常用包 150 点 ¥24.9" aria-hidden="true" tabindex="-1" />
             <span class="plan-copy">
               <strong>150 点 AI 常用包</strong>
               <small>约 50 次完整规划</small>
             </span>
             <span class="plan-price"><strong>24.9</strong>元</span>
-          </label>
-          <label class="plan-option">
-            <input type="radio" name="membershipPlan" value="AI 高频包 450 点 ¥59.9" />
+            <button class="plan-select" type="button" aria-pressed="false">选择此方案</button>
+          </div>
+          <div class="plan-option" data-plan="p450">
+            <input type="radio" name="membershipPlan" value="AI 高频包 450 点 ¥59.9" aria-hidden="true" tabindex="-1" />
             <span class="plan-copy">
               <strong>450 点 AI 高频包</strong>
               <small>约 150 次完整规划</small>
             </span>
             <span class="plan-price"><strong>59.9</strong>元</span>
-          </label>
+            <button class="plan-select" type="button" aria-pressed="false">选择此方案</button>
+          </div>
           </div>
 
           <div class="membership-actions">
@@ -142,6 +145,6 @@
   <script src="/js/i18n.js?v=20261215fx1"></script>
   <script src="/js/common.js?v=20261215fx3"></script>
   <script src="/js/login-particles.js?v=20261206mob1"></script>
-  <script src="/js/membership.js?v=20261215acct2"></script>
+  <script src="/js/membership.js?v=20261215acct3"></script>
 </body>
 </html>

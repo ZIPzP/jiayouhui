@@ -66,41 +66,6 @@ body.membership-page {
   transition: border-color .8s ease, box-shadow .8s ease;
 }
 
-.membership-gold-glow {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 28% 24%, rgba(253, 186, 116, .38), transparent 58%),
-    radial-gradient(ellipse at 76% 74%, rgba(251, 191, 36, .32), transparent 56%);
-  opacity: 0;
-  transition: opacity .9s ease;
-}
-
-body.membership-gold .membership-gold-glow { opacity: 1; }
-
-body.membership-gold .membership-stage::before {
-  background: conic-gradient(from 120deg, rgba(251, 191, 36, .62), rgba(253, 224, 71, .22), rgba(251, 146, 60, .5), rgba(251, 191, 36, .62));
-  animation-duration: 9s;
-}
-
-body.membership-gold .membership-stage::after {
-  background: conic-gradient(from 300deg, rgba(251, 146, 60, .52), rgba(251, 191, 36, .5), rgba(254, 240, 138, .22), rgba(251, 146, 60, .52));
-  animation-duration: 11s;
-}
-
-body.membership-gold .membership-card {
-  border-color: rgba(253, 230, 138, .66);
-  box-shadow: 0 26px 84px rgba(245, 158, 11, .24), inset 0 1px 0 rgba(255, 255, 255, .78);
-}
-
-body.membership-gold .membership-card::before {
-  background: conic-gradient(from 40deg, transparent 0 24%, rgba(251, 191, 36, .3) 36%, rgba(253, 224, 71, .22) 46%, transparent 60% 100%);
-  animation-duration: 7s;
-  opacity: .8;
-}
-
 .membership-card::before {
   content: "";
   position: absolute;
@@ -304,6 +269,7 @@ body.membership-gold .membership-card::before {
 }
 
 .membership-card .plan-option {
+  --plan-accent: #2dd4bf;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -316,10 +282,30 @@ body.membership-gold .membership-card::before {
   border-radius: 16px;
   background: linear-gradient(160deg, rgba(11, 28, 26, .97), rgba(7, 18, 17, .96));
   color: #f8fafc;
-  cursor: pointer;
+  cursor: default;
   overflow: hidden;
   isolation: isolate;
   transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+
+.membership-card .plan-option[data-plan="annual"] {
+  --plan-accent: #2dd4bf;
+  background: linear-gradient(155deg, rgba(13, 148, 136, .42), rgba(4, 30, 27, .98) 52%, rgba(5, 20, 18, .98));
+}
+
+.membership-card .plan-option[data-plan="p45"] {
+  --plan-accent: #38bdf8;
+  background: linear-gradient(155deg, rgba(14, 116, 144, .45), rgba(5, 25, 38, .98) 52%, rgba(5, 16, 26, .98));
+}
+
+.membership-card .plan-option[data-plan="p150"] {
+  --plan-accent: #a78bfa;
+  background: linear-gradient(155deg, rgba(91, 33, 182, .42), rgba(24, 12, 45, .98) 52%, rgba(14, 8, 28, .98));
+}
+
+.membership-card .plan-option[data-plan="p450"] {
+  --plan-accent: #fbbf24;
+  background: linear-gradient(155deg, rgba(180, 120, 20, .62), rgba(60, 38, 6, .98) 55%, rgba(28, 18, 4, .98));
 }
 
 .membership-card .plan-option::before {
@@ -329,19 +315,18 @@ body.membership-gold .membership-card::before {
   z-index: 0;
   padding: 1.5px;
   border-radius: inherit;
-  background: conic-gradient(from var(--plan-angle), transparent 0 30%, rgba(45, 212, 191, .8) 42%, rgba(251, 191, 36, .78) 50%, transparent 62% 100%);
+  background: conic-gradient(from var(--plan-angle), transparent 0 30%, var(--plan-accent) 42%, color-mix(in srgb, var(--plan-accent) 78%, white) 50%, transparent 62% 100%);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  opacity: .5;
+  opacity: .55;
   animation: planEdge 5.5s linear infinite;
   transition: opacity .35s ease;
   pointer-events: none;
 }
 
-.membership-card .plan-option > *,
-.membership-card .plan-option::after {
+.membership-card .plan-option > * {
   position: relative;
   z-index: 1;
 }
@@ -352,26 +337,24 @@ body.membership-gold .membership-card::before {
 }
 
 .membership-card .plan-option:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 22px 48px rgba(2, 15, 14, .32);
+  border-color: color-mix(in srgb, var(--plan-accent) 55%, transparent);
 }
 
 .membership-card .plan-option:has(input:checked) {
-  border-color: rgba(253, 230, 138, .72);
-  box-shadow: 0 0 0 1px rgba(251, 191, 36, .24), 0 20px 42px rgba(92, 57, 6, .26);
+  border-color: var(--plan-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--plan-accent) 45%, transparent), 0 18px 42px rgba(2, 15, 14, .28);
 }
 
 .membership-card .plan-option.plan-featured {
-  border-color: rgba(251, 191, 36, .55);
+  border-color: rgba(45, 212, 191, .45);
 }
 
 .membership-card .plan-option input {
   position: absolute;
-  top: 14px;
-  right: 13px;
-  width: 16px;
-  height: 16px;
-  accent-color: #fbbf24;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .plan-badge {
@@ -380,8 +363,8 @@ body.membership-gold .membership-card::before {
   left: 14px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #fbbf24, #f59e0b);
-  color: #2a1600;
+  background: linear-gradient(90deg, #0f766e, #14b8a6);
+  color: #fff;
   font-size: .62rem;
   font-weight: 800;
   line-height: 1.5;
@@ -422,26 +405,54 @@ body.membership-gold .membership-card::before {
   font-variant-numeric: tabular-nums;
 }
 
-.membership-card .plan-option::after {
-  content: "选择此方案";
-  display: block;
-  margin-top: 6px;
-  padding: 7px 6px;
-  border: 1px solid rgba(255, 255, 255, .14);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, .07);
-  color: #e2e8f0;
-  text-align: center;
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .04em;
+.membership-card .plan-option[data-plan="p450"] .plan-price strong {
+  color: #fde68a;
 }
 
-.membership-card .plan-option:has(input:checked)::after {
-  content: "已选择";
-  border-color: transparent;
-  background: linear-gradient(90deg, #fbbf24, #f59e0b);
-  color: #2a1600;
+.plan-select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0f766e, #14b8a6);
+  color: #fff;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease, background .25s ease;
+}
+
+.plan-select::after {
+  content: "→";
+  transition: transform .25s ease;
+}
+
+.plan-select:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(20, 184, 166, .3);
+  filter: brightness(1.08);
+}
+
+.plan-select:hover::after {
+  transform: translateX(3px);
+}
+
+.plan-select.is-selected {
+  background: linear-gradient(135deg, #0b5f59, #0f766e);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+}
+
+.plan-select.is-selected::after {
+  content: "✓";
+  transform: none;
 }
 
 @keyframes planEdge {
