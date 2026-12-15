@@ -46,6 +46,8 @@
     s = s.replace(/^[（(].*?[）)]\s*/g, '').replace(/^[·•\-–—]\s*/, '');
     // 反复去掉句首的时间/动作词与分隔符，兼容「上午：游览」「午餐后自由活动」等写法
     s = s.replace(/^(?:(?:上午|中午|下午|晚上|清晨|早上|推荐|安排|前往|游览|参观|打卡|体验|品尝|享用|乘坐|乘|去|到|逛|观|看|游|漫步|出发去|午餐后|早餐后|晚餐后|午饭后|早饭后|晚饭后|早餐|午餐|晚餐)[：:\s]*)+/, '');
+    s = s.replace(/^从(.+?(?:站|机场))(?:乘|坐|飞往|前往|乘坐)?.*$/, '$1');
+    s = s.replace(/^(.+?(?:站|机场))(?:乘|坐|飞往|前往|乘坐).*$/, '$1');
     s = s.replace(/[·・].*$/, '').trim();
     s = s.replace(/(慢逛|漫步|打卡|游玩|观光|体验|活动|安排|初体验)$/g, '').trim();
     // 「丽江古城石板路」保留古城，去掉尾部描述
@@ -703,7 +705,7 @@
       mapped.forEach((item, index) => {
         const poiName = clean(item.poi.name || '');
         if (/(?:市区|城区|市中心)$/.test(poiName)) return;
-        if (/周边$|附近$/.test(poiName)) return;
+        if (/周边$|附近$/.test(poiName) || /周边$|附近$/.test(item.keyword || '')) return;
         if (/^[\u4e00-\u9fa5]{2,4}市$/.test(poiName)) return;
         if (/^(?:[\u4e00-\u9fa5]{2,8})(?:省|自治区)[\u4e00-\u9fa5]{2,4}市$/.test(poiName)) return;
         const position = [item.poi.lng, item.poi.lat];
