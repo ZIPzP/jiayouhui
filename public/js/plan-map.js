@@ -296,7 +296,7 @@
           const lng = Number(loc.lng);
           const lat = Number(loc.lat);
           if (!Number.isFinite(lng) || !Number.isFinite(lat)) return resolve(null);
-          resolve({ name: geo.formattedAddress || keyword, address: geo.formattedAddress || '', lng, lat, typecode: '交通枢纽' });
+          resolve({ name: keyword, address: geo.formattedAddress || '', lng, lat, typecode: '交通枢纽' });
         });
       });
     });
