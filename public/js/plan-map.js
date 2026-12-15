@@ -197,10 +197,16 @@
           if (state !== 'complete') return resolve(null);
           const rawPois = (result && result.poiList && result.poiList.pois) || [];
           if (!rawPois.length) return resolve(null);
-          const parsed = kind === '交通'
-            ? rawPois.filter((poi) => !/公交站|地铁站|停车场|大巴|专线|公安|分局|派出所/.test(poi.name || ''))
-            : rawPois;
-          const pois = parsed.length ? parsed : rawPois;
+          const parsed = rawPois.filter((poi) => {
+            const name = poi.name || '';
+            if (/(?:市区|城区)$/.test(name)) return false;
+            if (/^[\u4e00-\u9fa5]{2,4}市$/.test(name)) return false;
+            if (/^(?:[\u4e00-\u9fa5]{2,8})(?:省|自治区)[\u4e00-\u9fa5]{2,4}市$/.test(name)) return false;
+            if (kind === '交通' && /公交站|地铁站|停车场|大巴|专线|公安|分局|派出所/.test(name)) return false;
+            return true;
+          });
+          if (!parsed.length) return resolve(null);
+          const pois = parsed;
           const best = pois
             .map((poi) => ({ poi, score: scorePoi(poi, keyword, city, kind) }))
             .sort((a, b) => b.score - a.score)[0];
