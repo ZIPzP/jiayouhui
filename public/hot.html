@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0D9488" />
-  <link rel="stylesheet" href="/css/style.css?v=20261215fx3" />
+  <link rel="stylesheet" href="/css/style.css?v=20261215fx4" />
 </head>
 <body>    <header class="nav" id="topnav">
     <div class="nav-inner">
@@ -65,9 +65,11 @@
   </div>
 
   <div class="modal-backdrop" id="detailModal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-label="目的地详情">
+    <div class="modal modal-detail" role="dialog" aria-modal="true" aria-label="目的地详情">
       <button class="modal-close" id="modalClose" type="button" aria-label="关闭">✕</button>
-      <div id="modalBody"></div>
+      <div class="modal-scroll">
+        <div id="modalBody"></div>
+      </div>
     </div>
   </div>
 
