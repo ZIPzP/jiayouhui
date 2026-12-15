@@ -506,6 +506,19 @@
     const dest = destination || destinationFor(vals, data);
     if (!dest || !clean(dest.name)) return days;
     const city = clean(dest.name);
+    const cityHighlights = (Array.isArray(dest.highlights) ? dest.highlights : [])
+      .map((h) => clean(typeof h === 'string' ? h : (h && (h.name || h.title) || '')))
+      .filter(Boolean);
+    const fallbackHighlights = [];
+    if (!cityHighlights.length) {
+      (data.days || []).forEach((day) => {
+        (day.schedule || []).forEach((item) => {
+          const key = keywordFrom(item.activity || '');
+          if (key && !fallbackHighlights.includes(key)) fallbackHighlights.push(key);
+        });
+      });
+    }
+    const anchorHighlights = cityHighlights.length ? cityHighlights : fallbackHighlights;
     // 多城市行程：每天用 day.city 指定检索城市；没有该字段时退回主目的地
     const knownCities = [city].concat((Array.isArray(vals && vals.waypoints) ? vals.waypoints : []).map((name) => clean(name)).filter(Boolean));
     const pickCity = (value) => {
@@ -573,11 +586,27 @@
       const returnHub = day.returnHub || inboundHub || hubLabels[dayCity] || (dayCity + (isFlight ? '机场' : '站'));
       const isReturn = !!day.isReturn || /返程|返家|travel home|heading home/i.test(day.title || '');
       const drawableCount = () => day.stops.filter((stop) => stop.type !== '餐饮' || stop.foodSpecific).length;
+      const addSpecificAnchors = (need) => {
+        let added = 0;
+        const have = new Set(day.stops.map((stop) => clean(stop.keyword || stop.name).toLowerCase()));
+        for (const highlight of anchorHighlights) {
+          const key = highlight.toLowerCase();
+          if (!highlight || have.has(key)) continue;
+          addAnchor({ keyword: highlight, name: highlight, time: '', type: '自由活动', free: true });
+          have.add(key);
+          added += 1;
+          if (added >= need) break;
+        }
+      };
       if (isReturn) {
         if (!day.stops.some((stop) => stop.type === '交通')) {
           addAnchor({ keyword: returnHub, name: returnHub, time: '返程', type: '交通' });
         }
-        // 不再用“XX市区/XX周边”这类城市中心伪标记填充，避免误导地点位置
+        if (drawableCount() < 2) addSpecificAnchors(2 - drawableCount());
+      } else if (drawableCount() === 0) {
+        addSpecificAnchors(2);
+      } else if (drawableCount() < 2) {
+        addSpecificAnchors(1);
       }
       day.stops.forEach((stop) => { stop.city = dayCity; });
     });
