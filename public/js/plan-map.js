@@ -103,6 +103,7 @@
           .filter((hub) => hub && !/^(?:出发机场|到达机场|机场|机场路)$/.test(hub) && !/区机场$/.test(hub));
         const push = (kw, k, specific = foodSpecific) => {
           if (!kw) return;
+          if (k !== '餐饮') kw = kw.replace(/(?:出发|启程|离开)$/, '').trim();
           if (/^从/.test(kw) && /(?:站|机场)$/.test(kw)) kw = kw.replace(/^从/, '');
           if (/^南宁机场$/.test(kw)) kw = '南宁吴圩国际机场';
           if (/^三亚机场$/.test(kw)) kw = '三亚凤凰国际机场';
@@ -115,7 +116,12 @@
           if (k !== '餐饮') typeSeen.add(key);
           stops.push({ keyword: kw, name: kw, time: clean(time), type: k, foodSpecific: k === '餐饮' && specific });
         };
+        if (/(途中简餐|沿途简餐|服务区简餐)/.test(raw)) return;
         if (!meal && !enMeal && !foodPlace) {
+          if (transportText && hubMatches.length) {
+            hubMatches.slice(0, 4).forEach((hub) => push(hub, '交通'));
+            return;
+          }
           const restMatch = raw.match(/^(.*?)(?:早餐|午餐|晚餐|用餐|早休息|休息|回酒店|入住|退房)/);
           if (restMatch) {
             const place = restMatch[1]
@@ -126,10 +132,6 @@
             if (place && !/^(酒店|民宿|客栈|房间|住处|市区|城区|附近|周边)$/.test(place) && !GENERIC_MEAL_PLACE.test(place)) {
               push(keywordFrom(place), '餐饮', true);
             }
-            return;
-          }
-          if (transportText && hubMatches.length) {
-            hubMatches.slice(0, 4).forEach((hub) => push(hub, '交通'));
             return;
           }
           if (transportText) {
