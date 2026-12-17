@@ -13,6 +13,7 @@ const train = require('../lib/train');
 const recommend = require('../lib/recommend');
 const rag = require('../lib/rag');
 const agent = require('../lib/agent');
+const weather = require('../lib/weather');
 
 const DEST = require('../data/destinations.json').destinations[0];
 
@@ -223,6 +224,130 @@ test('局部修改只替换目标天，未指定天保持原样', async (t) => {
   assert.equal(result.plan.days[1].title, '室内博物馆慢游');
 });
 
+test('局部修改接受只返回目标天的精简响应', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  const current = planner.rulePlan({
+    destination: DEST,
+    origin: '上海',
+    startDate: '2026-12-01',
+    days: 3,
+    transport: '飞机',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    dietary: [],
+    interests: [],
+    budget: '舒适型',
+    pace: '标准'
+  }, 'zh');
+  const day = JSON.parse(JSON.stringify(current.days[1]));
+  day.title = '只返回目标天';
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.25 });
+  ai.chat = async () => JSON.stringify({
+    reply: '已修改第二天', targetDay: 2, day,
+    title: '更新后的行程标题', summary: '更新后的整趟行程摘要',
+    tips: ['更新后的出行提醒'], budget: current.budget
+  });
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+
+  const result = await planner.revisePlan('把第 2 天下午改成室内景点', current, { lang: 'zh' }, null);
+  assert.equal(result.changed, true);
+  assert.equal(result.plan.days[1].title, '只返回目标天');
+  assert.equal(result.plan.days[2].title, current.days[2].title);
+  assert.equal(result.plan.title, '更新后的行程标题');
+  assert.equal(result.plan.summary, '更新后的整趟行程摘要');
+  assert.deepEqual(result.plan.tips, ['更新后的出行提醒']);
+});
+
+test('局部修改拒绝 AI 改写同行人数并重试', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  const current = planner.rulePlan({
+    destination: DEST,
+    origin: '上海',
+    startDate: '2026-12-01',
+    days: 3,
+    transport: '飞机',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    dietary: [],
+    interests: [],
+    budget: '舒适型',
+    pace: '标准'
+  }, 'zh');
+  const day = JSON.parse(JSON.stringify(current.days[1]));
+  const ctx = {
+    destinationName: DEST.name, origin: '上海', startDate: '2026-12-01', endDate: '2026-12-03', days: 3,
+    elderly: 1, adults: 2, children: 1
+  };
+  assert.ok(planner.partyCountIssue('一家5人（2位老人、2位成人、1位儿童）从上海出发。', ctx));
+  assert.equal(planner.partyCountIssue('一家4人（老人1、成人2、儿童1）从上海出发，共3天2晚。', ctx), '');
+  let calls = 0;
+  let prompt = '';
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.25 });
+  ai.chat = async (settings, messages) => {
+    calls += 1;
+    prompt = messages[messages.length - 1].content;
+    const wrong = calls === 1;
+    return JSON.stringify({
+      reply: '已修改第二天', targetDay: 2, day,
+      title: '更新后的行程标题',
+      summary: wrong ? '一家5人（2位老人、2位成人、1位儿童）从上海出发。' : '一家4人（老人1、成人2、儿童1）从上海出发。',
+      tips: ['更新后的出行提醒'], budget: current.budget
+    });
+  };
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+
+  const result = await planner.revisePlan('把第 2 天下午改成室内景点', current, { lang: 'zh' }, ctx);
+  assert.equal(result.changed, true);
+  assert.equal(calls, 2);
+  assert.match(prompt, /事实锁定/);
+  assert.match(prompt, /同行 4 人/);
+  assert.equal(result.plan.summary, '一家4人（老人1、成人2、儿童1）从上海出发。');
+});
+
+test('修改行程输出不完整时重试一次并采用更高的 token 上限', async (t) => {
+  const oldGetSettings = ai.getSettings;
+  const oldChat = ai.chat;
+  const current = planner.rulePlan({
+    destination: DEST,
+    origin: '上海',
+    startDate: '2026-12-01',
+    days: 2,
+    transport: '飞机',
+    elderly: 1,
+    adults: 2,
+    children: 1,
+    dietary: [],
+    interests: [],
+    budget: '舒适型',
+    pace: '标准'
+  }, 'zh');
+  const changed = JSON.parse(JSON.stringify(current));
+  const originalFirstTitle = current.days[0].title;
+  changed.days[0].title = '不应被采用';
+  changed.days[1].title = '室内博物馆慢游';
+  let calls = 0;
+  const options = [];
+  ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.25 });
+  ai.chat = async (settings, messages, opts) => {
+    calls += 1;
+    options.push(opts);
+    if (calls === 1) return '{"reply":"半截输出","targetDay":2';
+    return JSON.stringify({ reply: '已修改第二天', targetDay: 2, plan: changed });
+  };
+  t.after(() => { ai.getSettings = oldGetSettings; ai.chat = oldChat; });
+
+  const result = await planner.revisePlan('把第 2 天下午改成室内景点', current, { lang: 'zh' }, null);
+  assert.equal(result.changed, true);
+  assert.equal(result.plan.days[0].title, originalFirstTitle);
+  assert.equal(result.plan.days[1].title, '室内博物馆慢游');
+  assert.equal(calls, 2);
+  assert.ok(options.every((item) => item.maxTokens === 12000));
+});
+
 /* ---------- 城市归一 ---------- */
 test('cityEn 输出英文城市名', () => {
   assert.equal(planner.cityEn('西安'), "Xi'an");
@@ -330,6 +455,32 @@ test('train.norm 去掉省市后缀', () => {
   assert.equal(train.norm('北京市'), '北京');
   assert.equal(train.norm('浙江省'), '浙江');
   assert.equal(train.norm('上海'), '上海');
+});
+
+test('train.mergeTrainPrices 同一车次按发到站/时刻精确匹配', () => {
+  const base = [
+    { no: 'D914', fromName: '杭州东', toName: '上海松江', fromTime: '05:40', toTime: '06:19' },
+    { no: 'D914', fromName: '杭州东', toName: '上海虹桥', fromTime: '05:40', toTime: '06:35' },
+    { no: 'D914', fromName: '杭州东', toName: '上海', fromTime: '05:40', toTime: '07:04' }
+  ];
+  const prices = [
+    { no: 'D914', from: '杭州东', to: '上海', fromTime: '05:40', toTime: '07:04', prices: { 二等座: '83.0' } },
+    { no: 'D914', from: '杭州东', to: '上海虹桥', fromTime: '05:40', toTime: '06:35', prices: { 二等座: '71.0' } },
+    { no: 'D914', from: '杭州东', to: '上海松江', fromTime: '05:40', toTime: '06:19', prices: { 二等座: '57.0' } }
+  ];
+  const merged = train.mergeTrainPrices(base, prices);
+  assert.equal(merged[0].toName, '上海松江');
+  assert.equal(merged[0].prices['二等座'], '57.0');
+  assert.equal(merged[1].prices['二等座'], '71.0');
+  assert.equal(merged[2].toName, '上海');
+  assert.equal(merged[2].prices['二等座'], '83.0');
+});
+
+test('weather.builtinDestinationByName 识别内置目的地并按城市复用数据源', () => {
+  assert.equal(weather.builtinDestinationByName('杭州').id, 'hangzhou');
+  assert.equal(weather.builtinDestinationByName('杭州市').id, 'hangzhou');
+  assert.equal(weather.builtinDestinationByName('Hangzhou').id, 'hangzhou');
+  assert.equal(weather.builtinDestinationByName('不存在的测试城市'), null);
 });
 
 /* ---------- 清单 ---------- */

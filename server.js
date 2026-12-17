@@ -81,8 +81,8 @@ const MAX_JOBS = 20;                                          // 最大并发任
 const MAX_PATCH_CHARS = 60000;                                // 局部修改补丁上限（防提示词膨胀）
 const MAX_PLAN_CHARS = 120000;                                // 修正行程原文上限
 const MAX_CHAT_CHARS = 2000;                                  // 单条问答最大字符数
-const MAX_TRAINS = 60;                                        // 12306 每次最多拉取车次数
-const MAX_TRAIN_DISPLAY = 12;                                 // 返回给前端的车次数（前端最多展示 6 条）
+const MAX_TRAINS = 400;                                       // 拉取完整一天的 12306 车次，避免只剩清晨班次
+const MAX_TRAIN_DISPLAY = 12;                                 // 返回给前端/AI 的车次数（前端最多展示 6 条）
 const HOT_DATA_TTL = 5 * 60 * 1000;                           // 平台热度数据缓存 5 分钟
 let hotDataCache = null;
 const hits = new Map();                                       // ip -> { n, reset }
@@ -437,12 +437,21 @@ async function fetchPlanTrainData(params, overrides) {
     const morning = items.filter((item) => hour(item) >= 5 && hour(item) < 12);
     return { trains: morning.length ? morning : items, filtered: false, fellBack: true };
   };
+  // 均匀抽取时段内的车次，既保留清晨早班车，也让 AI 看到 7—11 点等家庭友好班次
+  const spreadByTime = (items) => {
+    if (items.length <= MAX_TRAIN_DISPLAY) return items;
+    const out = [];
+    for (let i = 0; i < MAX_TRAIN_DISPLAY; i++) {
+      out.push(items[Math.round(i * (items.length - 1) / (MAX_TRAIN_DISPLAY - 1))]);
+    }
+    return out;
+  };
   const outboundPick = pickByTime(outbound.ok ? outbound.trains : []);
   const inboundPick = pickByTime(inbound.ok ? inbound.trains : []);
   const timeNote = (item) => item.filtered ? (en ? ' (filtered to ' + timeEn(params.travelTime) + ' departures)' : '（已按「' + params.travelTime + '」时段筛选）') : '';
   params.realTrains = {
-    outbound: outboundPick.trains.slice(0, MAX_TRAIN_DISPLAY),
-    inbound: inboundPick.trains.slice(0, MAX_TRAIN_DISPLAY),
+    outbound: spreadByTime(outboundPick.trains),
+    inbound: spreadByTime(inboundPick.trains),
     display: {
       outboundLabel: (en ? 'Outbound (' : '去程（') + (en ? planner.cityEn(params.origin) : params.origin) + ' → ' + (en ? planner.cityEn(params.destination.name) : params.destination.name) + (en ? ')' : '）'),
       outboundNote: note(outbound) + timeNote(outboundPick),
@@ -450,6 +459,9 @@ async function fetchPlanTrainData(params, overrides) {
       inboundNote: note(inbound) + timeNote(inboundPick),
       outboundFellBack: outboundPick.fellBack,
       inboundFellBack: inboundPick.fellBack,
+      outboundRef: !!(outbound.ok && outbound.refNote),
+      inboundRef: !!(inbound.ok && inbound.refNote),
+      refNote: !!((outbound.ok && outbound.refNote) || (inbound.ok && inbound.refNote)),
       timeFallbackNote: (outboundPick.fellBack || inboundPick.fellBack) && params.travelTime !== '未定'
         ? (en ? 'No trains in the chosen window — morning services suggested instead' : '所选「' + params.travelTime + '」时段暂无车次，自动推荐上午车次')
         : ''
@@ -1309,7 +1321,7 @@ async function handleApi(req, res, pathname) {
             if (!trainPromise) trainPromise = fetchPlanTrainData(params, overrides);
             const data = await trainPromise;
             return {
-              summary: `已获取 ${(data && data.outbound || []).length} 趟去程和 ${(data && data.inbound || []).length} 趟返程参考车次`,
+              summary: `已获取 ${(data && data.outbound || []).length} 趟去程和 ${(data && data.inbound || []).length} 趟返程车次${data && data.display && data.display.refNote ? '（含预售期外参考班次）' : '（12306 官方查询）'}`,
               rail: data ? {
                 outbound: (data.outbound || []).slice(0, 6),
                 inbound: (data.inbound || []).slice(0, 6),

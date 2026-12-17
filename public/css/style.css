@@ -447,6 +447,7 @@ html.elderly .nav-links, html.elderly .quick-planner, html.elderly .packing-layo
 .rt-list { list-style: none; margin: 4px 0 8px; padding: 0; }
 .rt-list li { background: #fff; border: 1px solid #dbeafe; border-left: 3px solid var(--accent); border-radius: 8px; padding: 7px 10px; margin-bottom: 6px; line-height: 1.5; }
 .rt-list li b { color: var(--primary-dark); font-size: 1rem; }
+.rt-station { font-size: .8rem; opacity: .78; margin-top: 2px; }
 .rt-label { margin: 10px 0 4px; }
 .rt-price { font-size: .84rem; color: #b45309; margin-top: 2px; }
 .rt-note { font-size: .82rem; color: #92400e; opacity: .9; margin: 4px 0 8px; }

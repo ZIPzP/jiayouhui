@@ -376,25 +376,25 @@
       ? ' · 剩余 ' + state.aiUsage.credits + ' 点'
       : '';
     const m = $('#aiModeHint');
-    if (m) m.textContent = state.aiUnlocked ? '🔒 已登录，正在使用站点 AI 额度 · ' + (state.ai.model || '默认模型') + usageText
+    if (m) m.textContent = state.aiUnlocked ? '✨ 已登录，正在使用站点 AI 额度 · ' + (state.ai.model || '默认模型') + usageText
       : (state.serverKey ? '🔑 登录后自动使用站点 AI；也可以填写自己的 API Key'
       : (state.ai.apiKey ? '🐱 当前使用浏览器本地 Key：' + (state.ai.model || '默认')
-      : '📋 演示模式（内置规则引擎）。登录后可领取 300 点使用站点 AI。'));
+      : '📋 演示模式（内置规则引擎）。登录后可领取 15 点使用站点 AI。'));
     const ph = $('#planAiHint');
     if (ph) {
       if (state.aiUnlocked) {
-        ph.textContent = '🔒 AI 主理人已接入（站点额度，服务端 Key）' + usageText;
+        ph.textContent = '✨ AI 主理人已接入（站点额度，服务端 Key）' + usageText;
       } else if (state.serverKey) {
-        ph.innerHTML = '<span>📋 当前为规则引擎演示。登录后自动获得 300 点，可使用站点 AI；也可在 AI 设置里填写自己的 Key。</span>'
+        ph.innerHTML = '<span>📋 当前为规则引擎演示。登录后自动获得 15 点，可使用站点 AI；也可在 AI 设置里填写自己的 Key。</span>'
           + '<a class="hint-link" href="/login.html">去登录</a>';
       } else if (state.ai.apiKey) {
         ph.textContent = '🐱 AI 主理人已接入（浏览器本地 Key：' + (state.ai.model || '已配置') + '）';
       } else {
-        ph.textContent = '📋 演示模式：登录后可领取 300 点使用站点 AI，或在 AI 设置里填写自己的 Key';
+        ph.textContent = '📋 演示模式：登录后可领取 15 点使用站点 AI，或在 AI 设置里填写自己的 Key';
       }
     }
     const ct = $('#chatModeTag');
-    if (ct) ct.textContent = state.aiUnlocked ? '🔒 AI 模式' : (state.ai.apiKey ? 'AI 模式 · ' + (state.ai.model || '') : '演示模式');
+    if (ct) ct.textContent = state.aiUnlocked ? '✨ AI 模式' : (state.ai.apiKey ? 'AI 模式 · ' + (state.ai.model || '') : '演示模式');
     const usage = $('#aiUsageStatus');
     const recharge = $('#aiRechargeLink');
     if (usage) {

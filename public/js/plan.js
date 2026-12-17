@@ -1094,7 +1094,7 @@
       const rtHtml = (desktopCtx && desktopCtx.rtHtml) || '';
       const tp = (desktopCtx && desktopCtx.tp) || {};
       const tpHtml = tp.outbound || tp.inbound || tp.local ? `<div class="transport-box"><h4>🚄 交通安排</h4>${tp.outbound ? `<p><b>去程：</b>${app.esc(tp.outbound)}</p>` : ''}${tp.inbound ? `<p><b>返程：</b>${app.esc(tp.inbound)}</p>` : ''}${tp.local ? `<p><b>当地：</b>${app.esc(tp.local)}</p>` : ''}</div>` : '';
-      body = (rtHtml || '<p class="dpw-empty">暂无 12306 实时车次数据。</p>') + tpHtml;
+      body = (rtHtml || '<p class="dpw-empty">暂无 12306 车次数据。</p>') + tpHtml;
     } else if (tab === 'budget') {
       const b = desktopData.budget || {};
       body = `<div class="budget-box"><h4>💰 费用估算（人均）</h4>${b.transport ? `<p>🚄 ${app.esc(b.transport)}</p>` : ''}${b.accommodation ? `<p>🏨 ${app.esc(b.accommodation)}</p>` : ''}${b.meals ? `<p>🍜 ${app.esc(b.meals)}</p>` : ''}${b.tickets ? `<p>🎫 ${app.esc(b.tickets)}</p>` : ''}${b.totalPerPerson ? `<p class="total">合计：${app.esc(b.totalPerPerson)}</p>` : ''}${b.note ? `<p style="font-size:.85rem">${app.esc(b.note)}</p>` : ''}</div>`;
@@ -1312,7 +1312,10 @@
           ? (seatEn[x[0]] || x[0]) + (x[1] === '有' ? ': available' : ': ' + x[1] + ' left')
           : (x[1] === '有' ? x[0] + '有票' : x[0] + '余' + x[1]))).join(' · ');
       const dur = en ? durTxt(tr.duration) : ('历时' + app.esc(tr.duration));
-      return `<li><b>${app.esc(tr.no)}</b> ${app.esc(tr.fromTime)}–${app.esc(tr.toTime)} ${dur}${seats ? ' · ' + app.esc(seats) : ''}${pStr ? '<div class="rt-price">' + app.esc(pStr) + '</div>' : ''}</li>`;
+      const station = (tr.fromName || tr.toName)
+        ? `<div class="rt-station">${app.esc(tr.fromName || '')}${tr.fromName || tr.toName ? ' → ' : ''}${app.esc(tr.toName || '')}</div>`
+        : '';
+      return `<li><b>${app.esc(tr.no)}</b> ${app.esc(tr.fromTime)}–${app.esc(tr.toTime)} ${dur}${seats ? ' · ' + app.esc(seats) : ''}${station}${pStr ? '<div class="rt-price">' + app.esc(pStr) + '</div>' : ''}</li>`;
     };
     const rtSection = (label, trains, note) => {
       const list = (trains && trains.length) ? `<ul class="rt-list">${trains.slice(0, 6).map(rtRow).join('')}</ul>` : '';
@@ -1322,11 +1325,11 @@
     const rtOut = rtSection(rtDisp.outboundLabel || '去程', rt.outbound, rtDisp.outboundNote);
     const rtIn = rtSection(rtDisp.inboundLabel || '返程', rt.inbound, rtDisp.inboundNote);
     const rtHtml = (rtOut || rtIn) ? `
-      <div class="transport-box"><h4>🚄 12306 实时车次与票价</h4>
+      <div class="transport-box"><h4>🚄 12306 车次与票价</h4>
         ${timeFb}
         ${rtOut}
         ${rtIn}
-        <p class="rt-foot">数据来自 12306 实时官方查询，请以 12306 实际为准</p>
+        <p class="rt-foot">数据来自 12306 官方查询；出行日超出预售期时为近期参考班次，请以 12306 实际为准</p>
       </div>` : '';
     return { dayHtml, tp, bg, rt, rtHtml };
   }
@@ -1683,8 +1686,15 @@
         if (planUndoStack.length > 5) planUndoStack.shift();
       }
       const bodyEl = document.getElementById('planBody');
-      renderPlan(bodyEl, result.plan, vals);
-      savePlan(vals, result.plan);
+      // revision 只回传精简行程；保留原计划的引用、工具轨迹等展示元数据，避免档案退化为“基础规则规划”
+      const mergedPlan = Object.assign({}, result.plan, current ? {
+        citations: current.citations,
+        toolTrace: current.toolTrace,
+        retrieval: current.retrieval,
+        realTrains: current.realTrains
+      } : {});
+      renderPlan(bodyEl, mergedPlan, vals);
+      savePlan(vals, mergedPlan);
       preview.remove();
       const done = addChatMsg('ai', uiEnNow()
         ? 'The itinerary, left-side schedule, and map have been updated.'
