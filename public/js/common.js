@@ -538,7 +538,7 @@
         <div class="modal modal-sm" role="dialog" aria-modal="true" aria-label="AI 设置">
           <button class="modal-close" id="aiModalClose" type="button" aria-label="关闭">✕</button>
           <h3>🐱 AI 大模型设置</h3>
-          <p class="form-hint">推荐 DeepSeek：点「🚀 DeepSeek」一键填入接口与模型，再粘贴你的 API Key。Key 仅保存在本地。</p>
+          <p class="form-hint">推荐 DeepSeek：登录后自动使用站点 AI；如需自带 Key，点「🚀 DeepSeek」一键填入接口与模型，Key 仅保存在本地。</p>
           <div class="provider-presets" id="providerPresets">
             <button class="chip active" data-provider="deepseek" type="button">🚀 DeepSeek</button>
             <button class="chip" data-provider="openai" type="button">OpenAI</button>
