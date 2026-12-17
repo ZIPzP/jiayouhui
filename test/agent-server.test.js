@@ -90,7 +90,8 @@ test('服务端行程任务完成真实工具调用闭环', async (t) => {
     });
   });
   const upstreamPort = await listen(upstream);
-  const appPort = 6200 + Math.floor(Math.random() * 700);
+  // Avoid ports blocked by Node's fetch implementation (e.g. 6665-6669 / 6697).
+  const appPort = 7200 + Math.floor(Math.random() * 500);
   const child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: {

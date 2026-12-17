@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>长辈极简 · 家游汇</title>
+  <meta name="description" content="家游汇长辈极简模式：用大字查看今天去哪、怎么走、住哪里和注意事项。" />
+  <link rel="icon" href="/images/brand-mark.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0D9488" />
+  <link rel="stylesheet" href="/css/style.css?v=20261218e" />
+  <link rel="stylesheet" href="/css/companion.css?v=20261218e" />
+</head>
+<body class="day-page elder-page">
+  <header class="day-topbar">
+    <div class="day-topbar-inner">
+      <a class="day-brand" href="/" aria-label="家游汇">
+        <img src="/images/brand-mark.svg" alt="" width="30" height="30" />
+        <span>家游汇</span>
+      </a>
+      <nav class="day-nav" aria-label="页面导航">
+        <a class="day-lang" id="elderExit" href="/today.html">退出</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="elder-shell" id="elderMain">
+    <section class="elder-hero">
+      <p class="day-eyebrow" id="elderEyebrow"></p>
+      <h1 class="elder-title" id="elderTitle"></h1>
+      <p class="elder-date" id="elderDate"></p>
+      <p class="elder-sub" id="elderSub"></p>
+    </section>
+
+    <div class="elder-cards" id="elderCards" hidden></div>
+
+    <div class="elder-actions" id="elderActions" hidden>
+      <a class="day-btn day-btn-primary" id="elderMap" href="/plan.html?map=1"></a>
+      <button class="day-btn day-btn-soft" id="elderAddressBtn" type="button"></button>
+    </div>
+
+    <p class="elder-hint" id="elderHint" hidden></p>
+
+    <section class="elder-empty" id="elderEmpty" hidden>
+      <div class="elder-empty-icon" aria-hidden="true">🧭</div>
+      <h2 id="elderEmptyTitle"></h2>
+      <p id="elderEmptyText"></p>
+      <a class="day-btn day-btn-primary" id="elderEmptyLink" href="/plan.html"></a>
+    </section>
+  </main>
+
+  <footer class="day-footer" id="elderFooter"></footer>
+
+  <div class="elder-address-backdrop" id="elderAddressSheet" hidden>
+    <section class="elder-address-sheet" role="dialog" aria-modal="true" aria-labelledby="elderAddressTitle">
+      <h2 id="elderAddressTitle"></h2>
+      <p id="elderAddressNote"></p>
+      <ul class="elder-address-list" id="elderAddressList"></ul>
+      <button class="day-btn day-btn-primary" id="elderAddressClose" type="button"></button>
+    </section>
+  </div>
+
+  <noscript>请开启 JavaScript 以查看今天的行程。</noscript>
+
+  <script src="/js/i18n.js?v=20261218e"></script>
+  <script src="/js/common.js?v=20261218e"></script>
+  <script src="/js/day-data.js?v=20261218e"></script>
+  <script src="/js/elder.js?v=20261218e"></script>
+</body>
+</html>

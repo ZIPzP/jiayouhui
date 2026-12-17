@@ -99,3 +99,36 @@ test('注册赠送从 0 起算且 grantId 幂等，不叠加默认 15 点', () =
   const second = credits.grant(accountId, 20, 'gr_credits_test_0002');
   assert.equal(second.status.credits, 320);
 });
+
+test('额度历史包含赠送、扣点、退款和充值，并正确反推余额', async () => {
+  const accountId = 'client_history_test_01';
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(credits.grant(accountId, 100, 'gr_history_test_0001').status.credits, 100);
+  await wait();
+  const charged = credits.consume(accountId, 'plan', 'ch_history_test_0001');
+  assert.equal(charged.status.credits, 97);
+  await wait();
+  assert.equal(credits.refund(accountId, 'plan', 'ch_history_test_0001', charged.cost).status.credits, 100);
+  await wait();
+  assert.equal(credits.topUp(accountId, 20, 'order-20261218-0001').status.credits, 120);
+
+  const history = credits.getHistory(accountId);
+  assert.equal(history.status.credits, 120);
+  assert.equal(history.events.length, 4);
+  assert.deepEqual(history.events.map((event) => event.type), ['topup', 'refund', 'charge', 'grant']);
+  assert.deepEqual(history.events.map((event) => event.amount), [20, 3, -3, 100]);
+  assert.deepEqual(history.events.map((event) => event.balanceAfter), [120, 100, 97, 100]);
+  assert.equal(history.events[2].action, 'plan');
+  assert.equal(history.events[2].status, 'refunded');
+  assert.ok(history.events[2].refundedAt > 0);
+  assert.equal(history.summary.balance, 120);
+  assert.equal(history.summary.spent, 0);
+  assert.equal(history.summary.refunds, 1);
+  assert.equal(history.summary.total, 4);
+
+  const page = credits.getHistory(accountId, { limit: 2 });
+  assert.equal(page.events.length, 2);
+  assert.equal(page.events[0].type, 'topup');
+  assert.equal(page.events[0].balanceAfter, 120);
+  assert.equal(page.summary.total, 4);
+});

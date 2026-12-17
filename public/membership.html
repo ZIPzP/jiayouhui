@@ -9,9 +9,9 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0D9488" />
-  <link rel="stylesheet" href="/css/style.css?v=20261217nation1" />
+  <link rel="stylesheet" href="/css/style.css?v=20261218e" />
   <link rel="stylesheet" href="/css/particles-page.css?v=20261206glass1" />
-  <link rel="stylesheet" href="/css/membership.css?v=20261215fx5" />
+  <link rel="stylesheet" href="/css/membership.css?v=20261218e" />
 </head>
 <body class="particles-page membership-page plan-theme-annual">
   <canvas id="pageParticles" aria-hidden="true"></canvas>
@@ -85,6 +85,11 @@
         </aside>
 
         <div class="membership-main">
+          <div class="membership-tabs" role="tablist" aria-label="账户页面">
+            <button class="membership-tab is-active" type="button" role="tab" aria-selected="true" data-ledger-tab="plans">充值方案</button>
+            <button class="membership-tab" type="button" role="tab" aria-selected="false" data-ledger-tab="ledger">额度明细</button>
+          </div>
+          <div id="membershipPlansView">
           <h2 class="membership-section-title">选择充值方案</h2>
           <div class="plan-grid">
           <div class="plan-option plan-featured" data-plan="annual">
@@ -131,6 +136,26 @@
           </div>
           <p class="membership-status" id="membershipStatus" role="status"></p>
           <p class="membership-note">相关付款功能还在测试，当前仅记录购买意向，不会扣款。</p>
+          </div>
+
+          <div id="membershipLedgerView" hidden>
+            <div class="ledger-summary">
+              <div class="ledger-metric"><span>当前可用额度</span><strong id="ledgerBalance">—</strong><small>点</small></div>
+              <div class="ledger-metric"><span>按完整规划 3 点估算</span><strong id="ledgerEstimate">—</strong><small>次</small></div>
+              <div class="ledger-metric"><span>累计已使用</span><strong id="ledgerSpent">—</strong><small>点</small></div>
+              <div class="ledger-metric"><span>失败自动退回</span><strong id="ledgerRefunds">—</strong><small>次</small></div>
+            </div>
+            <div class="ledger-head">
+              <h2 class="membership-section-title">额度明细</h2>
+              <button class="btn btn-ghost" id="ledgerRefresh" type="button">刷新</button>
+            </div>
+            <p class="ledger-hint">仅显示当前账户的扣点、退款和入账记录。</p>
+            <div class="ledger-table" role="table" aria-label="额度明细">
+              <div class="ledger-row ledger-row-head" role="row"><span>时间</span><span>类型</span><span>说明</span><span>变动</span><span>余额</span></div>
+              <div id="ledgerRows"></div>
+            </div>
+            <p class="ledger-empty" id="ledgerState">登录后查看额度明细。</p>
+          </div>
         </div>
       </div>
     </section>
@@ -141,9 +166,9 @@
     <p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener"><img class="beian-icon" src="/images/beian-icon.png" alt="备案图标" />赣ICP备2026019601号-1</a></p>
   </footer>
 
-  <script src="/js/i18n.js?v=20261217nation1"></script>
-  <script src="/js/common.js?v=20261217nation1"></script>
+  <script src="/js/i18n.js?v=20261218e"></script>
+  <script src="/js/common.js?v=20261218e"></script>
   <script src="/js/login-particles.js?v=20261206mob1"></script>
-  <script src="/js/membership.js?v=20261215acct4"></script>
+  <script src="/js/membership.js?v=20261218e"></script>
 </body>
 </html>

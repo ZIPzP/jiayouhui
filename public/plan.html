@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0D9488" />
-  <link rel="stylesheet" href="/css/style.css?v=20261217nation1" />
+  <link rel="stylesheet" href="/css/style.css?v=20261218e" />
 </head>
 <body class="plan-page">    <header class="nav" id="topnav">
     <div class="nav-inner">
@@ -273,6 +273,7 @@
 
     <section class="desktop-plan-workspace" id="desktopPlanWorkspace" hidden>
       <div class="dpw-topbar" id="dpwTopbar"></div>
+      <div class="dpw-guard" id="dpwGuard" hidden></div>
       <div class="dpw-grid">
         <aside class="dpw-itinerary" id="dpwItinerary"></aside>
         <section class="dpw-map" id="dpwMapHost"></section>
@@ -306,12 +307,43 @@
     </div>
   </section>
   <svg class="footer-wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0,28 C240,52 480,8 720,24 C960,40 1200,52 1440,28 L1440,60 L0,60 Z" fill="#1E293B"/></svg>
-  <footer class="footer"><p class="footer-slogan">家游汇 · 让每一次家庭旅行都充满美好回忆</p><p>家游汇 · 家庭旅游推荐与攻略选择 — 仅供学习研究与技术交流，严禁商业用途；请遵守中国法律法规及 12306 官方相关规定，合理合规使用</p><p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener"><img class="beian-icon" src="/images/beian-icon.png" alt="备案图标" />赣ICP备2026019601号-1</a></p></footer>  <script src="/js/i18n.js?v=20261217nation1"></script>
-  <script src="/js/common.js?v=20261217nation1"></script>
+  <footer class="footer"><p class="footer-slogan">家游汇 · 让每一次家庭旅行都充满美好回忆</p><p>家游汇 · 家庭旅游推荐与攻略选择 — 仅供学习研究与技术交流，严禁商业用途；请遵守中国法律法规及 12306 官方相关规定，合理合规使用</p><p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener"><img class="beian-icon" src="/images/beian-icon.png" alt="备案图标" />赣ICP备2026019601号-1</a></p></footer>
+  <div class="quickmod-backdrop" id="quickModBackdrop" aria-hidden="true">
+    <section class="quickmod-sheet" role="dialog" aria-modal="true" aria-labelledby="quickModTitle">
+      <div class="quickmod-handle" aria-hidden="true"></div>
+      <div class="quickmod-head">
+        <div><span class="quickmod-eyebrow">AI 管家 · 快捷修改</span><h3 id="quickModTitle">快速改这一段行程</h3></div>
+        <button class="quickmod-close" type="button" data-quickmod-close aria-label="关闭">×</button>
+      </div>
+      <div class="quickmod-day-row" id="quickModDays" role="group" aria-label="选择日期"></div>
+      <div class="quickmod-chips-head"><span>想怎么改？</span><small>可以多选</small></div>
+      <div class="quickmod-chips" id="quickModChips">
+        <button type="button" class="quickmod-chip" data-qm-chip="indoor" aria-pressed="false">换室内</button>
+        <button type="button" class="quickmod-chip" data-qm-chip="less-walk" aria-pressed="false">少走路</button>
+        <button type="button" class="quickmod-chip" data-qm-chip="elder" aria-pressed="false">适合老人</button>
+        <button type="button" class="quickmod-chip" data-qm-chip="kids" aria-pressed="false">适合孩子</button>
+        <button type="button" class="quickmod-chip" data-qm-chip="late" aria-pressed="false">晚点出发</button>
+      </div>
+      <div class="quickmod-vision-row">
+        <button type="button" class="quickmod-vision" id="quickModVisionBtn">📷 拍攻略照</button>
+        <button type="button" class="quickmod-vision" id="quickModAlbumBtn">🖼️ 从相册选</button>
+        <input id="quickModVisionFile" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+      </div>
+      <p class="quickmod-vision-status" id="quickModVisionStatus">识别到的地点和注意事项只填入修改要求，不会直接改原行程。</p>
+      <textarea class="quickmod-text" id="quickModText" rows="2" maxlength="300" placeholder="例如：第 2 天下午换成室内景点"></textarea>
+      <p class="quickmod-note"><span>修改 1 点</span>先预览修改，确认后才会更新行程和地图，不会直接覆盖原方案。</p>
+      <div class="quickmod-actions">
+        <button type="button" class="btn btn-ghost" data-quickmod-close>取消</button>
+        <button type="button" class="btn btn-primary" id="quickModSubmit">预览修改 · 1 点</button>
+      </div>
+    </section>
+  </div>
+  <script src="/js/i18n.js?v=20261218e"></script>
+  <script src="/js/common.js?v=20261218e"></script>
   <script src="/js/html2canvas.min.js?v=20261105final"></script>
-  <script src="/js/plan-map.js?v=20261215map8"></script>
+  <script src="/js/plan-map.js?v=20261218e"></script>
   <script src="/js/Sortable.min.js?v=20261101s"></script>
-  <script src="/js/plan.js?v=20261217nation1"></script>
+  <script src="/js/plan.js?v=20261218e"></script>
 </body>
 </html>
 

@@ -97,7 +97,7 @@
           .map((match) => {
             let hub = match[1].trim();
             let prev;
-            do { prev = hub; hub = hub.replace(/^(?:从|到|在|前往|抵达|乘|坐|飞往|飞至|高铁|动车|火车|航班|飞机|去)+/, '').trim(); } while (hub !== prev);
+            do { prev = hub; hub = hub.replace(/^(?:从|到|在|前往|抵达|乘|坐|飞往|飞至|高铁|动车|火车|航班|飞机|去|打车|乘车|乘坐|驾车|自驾)+/, '').trim(); } while (hub !== prev);
             return hub;
           })
           .filter((hub) => hub && !/^(?:出发机场|到达机场|机场|机场路)$/.test(hub) && !/区机场$/.test(hub));
@@ -298,10 +298,10 @@
       localStorage.setItem(POI_CACHE_KEY, JSON.stringify(cache));
     } catch (e) { /* localStorage 不可用时忽略 */ }
   }
-  function geocodePlace(AMap, keyword) {
+  function geocodePlace(AMap, keyword, city = '') {
     return new Promise((resolve) => {
       AMap.plugin(['AMap.Geocoder'], () => {
-        const geocoder = new AMap.Geocoder({ city: '' });
+        const geocoder = new AMap.Geocoder({ city: city || '' });
         geocoder.getLocation(keyword, (state, result) => {
           const geo = state === 'complete' && result && result.geocodes && result.geocodes[0];
           const loc = geo && geo.location;
@@ -318,9 +318,21 @@
   async function searchPlaceWithFallbacks(AMap, city, keyword, kind) {
     if (/^(乘|坐|搭|乘坐)/.test(keyword)) return null;
     if (kind === '交通' || /机场$|站$/.test(keyword)) {
-      const globalPoi = await searchPlace(AMap, '', keyword, kind);
+      let hubKeyword = String(keyword || '').trim();
+      // 行程句可能把动作和地点写在一起（如“打车前往杭州东站”），只取地点部分。
+      hubKeyword = hubKeyword
+        .replace(/^(?:打车|乘车|乘坐(?:地铁|公交|大巴|出租车)?|驾车|自驾)?(?:前往|到达|到|去往|去|抵达)/, '')
+        .replace(/^从.+?(?:到|前往|去往)/, '')
+        .trim();
+      const hub = hubKeyword.match(/[\u4e00-\u9fa5A-Za-z]{2,12}?(?:南站|东站|西站|北站|站|机场)/);
+      if (hub) hubKeyword = hub[0];
+      if (!hubKeyword) return null;
+      // 交通枢纽优先在目的地城市内搜索，找不到再允许全国匹配。
+      const localPoi = await searchPlace(AMap, city, hubKeyword, kind);
+      if (localPoi) return localPoi;
+      const globalPoi = await searchPlace(AMap, '', hubKeyword, kind);
       if (globalPoi) return globalPoi;
-      const geo = await geocodePlace(AMap, keyword);
+      const geo = await geocodePlace(AMap, hubKeyword, city);
       if (geo) return geo;
       return null;
     }

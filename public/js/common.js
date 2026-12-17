@@ -605,6 +605,23 @@
     }
   }
 
+  function ensureCompanionLinks() {
+    const menu = document.getElementById('settingsMenu');
+    if (!menu || menu.querySelector('[data-companion-link]')) return;
+    const about = menu.querySelector('a[href="/about.html"]');
+    const links = [
+      ['/today.html', 'today', '🗓️ 今天看行程'],
+      ['/elder.html', 'elder', '🤝 长辈极简']
+    ];
+    links.forEach(([href, key, label]) => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.dataset.companionLink = key;
+      link.textContent = label;
+      menu.insertBefore(link, about || null);
+    });
+  }
+
   /* ---------------- 个人旅行档案入口 ---------------- */
   function ensureProfileEntry() {
     const actions = document.querySelector('.nav-actions');
@@ -1201,6 +1218,11 @@
     update();
   }
 
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
   async function init() {
     injectBgFx();
     startHeroFx();
@@ -1213,6 +1235,7 @@
     // 关闭浏览器自动滚动恢复（返回键关闭弹窗时不跳回顶部）
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     ensureShell();
+    ensureCompanionLinks();
     ensureProfileEntry();
     initAutofillGuard();
     refreshAccount();
@@ -1228,6 +1251,7 @@
     bindNavPrefetch();
     bindSettings();
     startPage();
+    registerServiceWorker();
   }
 
   /* ---------- 城市输入提示（各页面共用） ---------- */

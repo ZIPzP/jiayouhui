@@ -27,7 +27,32 @@
     renderHistory();
     bindHistory();
     restorePlan();
+    bindQuickModify();
+    const query = new URLSearchParams(location.search);
+    const rawDay = Number(query.get('day'));
+    const dayIndex = Number.isInteger(rawDay) && rawDay > 0 ? rawDay - 1 : null;
+    if (location.hash === '#quickmod' || query.has('quickmod')) {
+      if (dayIndex !== null) quickModDay = dayIndex;
+      setTimeout(openQuickModify, 500);
+    } else if (query.get('map') === '1') {
+      setTimeout(() => focusPlanDayMap(dayIndex), 650);
+    }
   };
+
+  async function focusPlanDayMap(dayIndex) {
+    const data = currentPlanData();
+    if (!data || !renderedPlan || !Array.isArray(data.days) || !data.days.length) return;
+    const index = Number.isInteger(dayIndex) ? Math.min(Math.max(dayIndex, 0), data.days.length - 1) : 0;
+    setTimeout(async () => {
+      if (!window.planMap || !renderedPlan) return;
+      try {
+        await window.planMap.build(renderedPlan.data, renderedPlan.vals);
+        if (window.planMap.focusStop) window.planMap.focusStop(index + 1, '');
+        const shell = document.getElementById('planMapShell');
+        if (shell) shell.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (error) { /* map is best-effort */ }
+    }, window.innerWidth > 900 ? 300 : 250);
+  }
 
   function chipValue(groupSel) { const el = document.querySelector(`#planForm [${groupSel}] .chip.active`); return el ? el.dataset.value : ''; }
   function chipValues(groupSel) { return [...document.querySelectorAll(`#planForm [${groupSel}] .chip.active`)].map((c) => c.dataset.value); }
@@ -295,6 +320,10 @@
       if (e.target.closest('[data-save-img]')) { savePlanImage('家游汇-行程规划.png'); return; }
       if (e.target.closest('[data-save-parts]')) { savePlanImageParts('家游汇-行程规划.png'); return; }
       if (e.target.closest('[data-save-word]')) { app.saveAsWord('planBody', '家游汇-行程规划'); return; }
+      if (e.target.closest('[data-open-versions]')) { openVersionHistory(); return; }
+      if (e.target.closest('[data-save-ics]')) { downloadPlanIcs(); return; }
+      if (e.target.closest('[data-share-plan]')) { sharePlan(); return; }
+      if (e.target.closest('[data-open-quickmod]')) { openQuickModify(); return; }
       if (e.target.closest('[data-build-map]')) { if (window.planMap && renderedPlan) window.planMap.build(renderedPlan.data, renderedPlan.vals); return; }
       if (e.target.closest('[data-close-map]')) { const shell = document.getElementById('planMapShell'); if (shell) shell.hidden = true; return; }
     });
@@ -479,9 +508,10 @@
     document.getElementById('pl-start').value = d.start || '';
     document.getElementById('pl-end').value = d.end || '';
     if (d.days) document.getElementById('pl-days').value = d.days;
-    document.getElementById('pl-elderly').value = d.elderly || 2;
-    document.getElementById('pl-adults').value = d.adults || 2;
-    document.getElementById('pl-children').value = d.children || 1;
+    const personValue = (value, fallback) => (value === '' || value === null || value === undefined) ? fallback : value;
+    document.getElementById('pl-elderly').value = personValue(d.elderly, 2);
+    document.getElementById('pl-adults').value = personValue(d.adults, 2);
+    document.getElementById('pl-children').value = personValue(d.children, 1);
     document.getElementById('pl-notes').value = d.notes || '';
     const setChips = (sel, arr) => { [...document.querySelectorAll(`#planForm [${sel}] .chip`)].forEach((c) => c.classList.toggle('active', (arr || []).includes(c.dataset.value))); };
     if (d.transport) setChips('data-single="pl-transport"', [d.transport]);
@@ -611,9 +641,469 @@
     if (a && b) return (a.ts || 0) >= (b.ts || 0) ? a : b;
     return a || b;
   }
-  function savePlan(vals, result) {
+  const VERSIONS_KEY = 'jyh_plan_versions_v1';
+  const VERSIONS_MAX = 12;
+  const VERSION_LABELS = {
+    generate: ['AI 生成', 'AI generated'],
+    revision: ['AI 修改', 'AI revision'],
+    rollback: ['回滚', 'Rollback'],
+    undo: ['撤销', 'Undo'],
+    reorder: ['调整顺序', 'Reordered'],
+    remove: ['移除安排', 'Removed item'],
+    add: ['加入景点', 'Added highlight'],
+    update: ['更新', 'Updated'],
+    restore: ['已保存行程', 'Saved itinerary'],
+    backup: ['回滚前保存', 'Saved before rollback']
+  };
+  let versionModalSelected = null;
+  let versionModalKeyHandler = null;
+
+  function loadPlanVersions() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(VERSIONS_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter((item) => item && item.result) : [];
+    } catch (e) { return []; }
+  }
+  function savePlanVersions(arr) {
+    try { localStorage.setItem(VERSIONS_KEY, JSON.stringify(arr.slice(0, VERSIONS_MAX))); }
+    catch (e) { app.toast(uiEnNow() ? 'Version history could not be saved locally.' : '版本历史暂存失败，可能是本机存储已满。'); }
+  }
+  function planVersionSignature(data) {
+    return JSON.stringify({
+      title: (data && data.title) || '',
+      days: ((data && data.days) || []).map((d) => (d.schedule || []).map((s) => [s.time || '', s.activity || '', s.detail || ''])),
+      transportPlan: (data && data.transportPlan) || {},
+      returnGuard: data && data.returnGuard ? {
+        trainNo: data.returnGuard.trainNo || '',
+        departure: data.returnGuard.departure || '',
+        day: data.returnGuard.day || 0
+      } : null
+    });
+  }
+  function planVersionLabel(entry) {
+    const pair = VERSION_LABELS[entry && entry.labelKey] || ['更新', 'Updated'];
+    return uiEnNow() ? pair[1] : pair[0];
+  }
+  function archivePlanVersion(vals, result, options = {}) {
+    if (!result || !Array.isArray(result.days) || !result.days.length) return;
+    const signature = planVersionSignature(result);
+    const arr = loadPlanVersions();
+    const entry = {
+      id: 'pv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      ts: Date.now(),
+      labelKey: options.labelKey || 'update',
+      signature,
+      vals: JSON.parse(JSON.stringify(vals || {})),
+      result: JSON.parse(JSON.stringify(result))
+    };
+    if (arr[0] && arr[0].signature === signature) {
+      entry.id = arr[0].id;
+      arr[0] = entry;
+    } else {
+      arr.unshift(entry);
+    }
+    savePlanVersions(arr);
+  }
+  function applyPlanValsToForm(vals) {
+    if (!vals) return;
+    restoreFormData({
+      dest: vals.destinationName || (vals.customDest && vals.customDest.name) || '',
+      origin: vals.origin || '',
+      returnDest: vals.returnDest || '',
+      waypoints: Array.isArray(vals.waypoints) ? vals.waypoints.join('、') : (vals.waypoints || ''),
+      start: vals.startDate || '',
+      end: vals.endDate || '',
+      days: String(vals.days || ''),
+      elderly: vals.elderly,
+      adults: vals.adults,
+      children: vals.children,
+      notes: vals.notes || '',
+      transport: vals.transport || '',
+      travelTime: vals.travelTime || '',
+      dietary: vals.dietary || [],
+      budget: vals.budget || '',
+      pace: vals.pace || '',
+      accommodation: vals.accommodation || '',
+      interests: vals.interests || []
+    });
+    ['pl-start', 'pl-end'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  function planVersionDayLines(day) {
+    return (day && Array.isArray(day.schedule) ? day.schedule : []).map((s) => `${s.time || ''} ${s.activity || ''}`.trim());
+  }
+  function planVersionDiffHtml(current, version) {
+    const a = (current && current.days) || [];
+    const b = (version && version.days) || [];
+    const max = Math.max(a.length, b.length);
+    const diffs = [];
+    for (let i = 0; i < max; i += 1) {
+      const al = planVersionDayLines(a[i]);
+      const bl = planVersionDayLines(b[i]);
+      if (JSON.stringify(al) === JSON.stringify(bl)) continue;
+      diffs.push(`<div class="plan-version-day">
+        <h5>${uiEnNow() ? 'Day ' : '第 '}${i + 1}${uiEnNow() ? '' : ' 天'}</h5>
+        <div class="plan-version-cols">
+          <div><small>${uiEnNow() ? 'Current' : '当前'}</small><ul>${al.length ? al.map((x) => `<li>${app.esc(x)}</li>`).join('') : '<li>—</li>'}</ul></div>
+          <div><small>${uiEnNow() ? 'This version' : '该版本'}</small><ul>${bl.length ? bl.map((x) => `<li>${app.esc(x)}</li>`).join('') : '<li>—</li>'}</ul></div>
+        </div></div>`);
+    }
+    if (diffs.length) return diffs.join('');
+    return `<p class="plan-versions-same">${uiEnNow() ? 'This version matches the current itinerary.' : '该版本与当前行程一致。'}</p>`;
+  }
+  function renderVersionHistoryModal() {
+    const content = document.getElementById('planVersionsContent');
+    if (!content) return;
+    const versions = loadPlanVersions();
+    const current = currentPlanData();
+    const currentSig = current ? planVersionSignature(current) : '';
+    if (!versions.length) {
+      content.innerHTML = `<div class="plan-versions-head"><h3 id="planVersionsTitle">${uiEnNow() ? 'Version history' : '版本历史'}</h3></div><p class="plan-versions-same">${uiEnNow() ? 'No versions yet.' : '还没有历史版本。'}</p>`;
+      return;
+    }
+    if (!versionModalSelected || !versions.some((v) => v.id === versionModalSelected)) versionModalSelected = versions[0].id;
+    const selected = versions.find((v) => v.id === versionModalSelected) || versions[0];
+    const listHtml = versions.map((entry) => {
+      const when = new Date(entry.ts);
+      const pad = (n) => String(n).padStart(2, '0');
+      const time = `${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`;
+      const isCurrent = entry.signature === currentSig;
+      return `<button class="plan-version-item${entry.id === selected.id ? ' is-active' : ''}" type="button" data-version-select="${app.esc(entry.id)}">
+        <span><b>${app.esc(planVersionLabel(entry))}</b>${isCurrent ? `<em>${uiEnNow() ? 'current' : '当前'}</em>` : ''}</span>
+        <small>${app.esc(time)} · ${app.esc(entry.result.title || '')}</small>
+      </button>`;
+    }).join('');
+    const detail = `<div class="plan-version-detail-head">
+        <h4>${app.esc(selected.result.title || '')}</h4>
+        <p>${app.esc(selected.result.summary || '')}</p>
+        <div class="plan-version-detail-meta">${app.esc(planVersionLabel(selected))} · ${new Date(selected.ts).toLocaleString(uiEnNow() ? 'en-US' : 'zh-CN')}</div>
+      </div>
+      <div class="plan-version-diff">${planVersionDiffHtml(current, selected.result)}</div>
+      <div class="plan-version-actions">
+        <button class="btn btn-primary" type="button" data-version-restore="${app.esc(selected.id)}" ${selected.signature === currentSig ? 'disabled' : ''}>${uiEnNow() ? 'Restore this version' : '恢复此版本'}</button>
+        <button class="btn btn-ghost" type="button" data-version-close>${uiEnNow() ? 'Close' : '关闭'}</button>
+      </div>`;
+    content.innerHTML = `<div class="plan-versions-head"><h3 id="planVersionsTitle">${uiEnNow() ? 'Version history' : '版本历史'}</h3><p>${uiEnNow() ? 'Choose a version to compare with the current itinerary or restore it.' : '选择一版，与当前行程对比，或恢复该版本。'}</p></div>
+      <div class="plan-versions-layout">
+        <div class="plan-versions-list" role="list">${listHtml}</div>
+        <div class="plan-versions-detail" role="region">${detail}</div>
+      </div>`;
+  }
+  function closeVersionHistory() {
+    const modal = document.getElementById('planVersionsModal');
+    if (modal) modal.classList.remove('is-open');
+    if (versionModalKeyHandler) { document.removeEventListener('keydown', versionModalKeyHandler); versionModalKeyHandler = null; }
+  }
+  function openVersionHistory() {
+    if (!renderedPlan || !renderedPlan.data || !Array.isArray(renderedPlan.data.days)) {
+      app.toast(uiEnNow() ? 'Generate an itinerary before viewing version history.' : '先生成完整行程后，再查看版本历史。');
+      return;
+    }
+    if (!loadPlanVersions().length) archivePlanVersion(renderedPlan.vals, renderedPlan.data, { labelKey: 'restore' });
+    let modal = document.getElementById('planVersionsModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.className = 'plan-version-backdrop';
+      modal.id = 'planVersionsModal';
+      modal.innerHTML = `<div class="plan-versions-modal" role="dialog" aria-modal="true" aria-labelledby="planVersionsTitle">
+        <button class="plan-versions-close" type="button" data-version-close aria-label="${uiEnNow() ? 'Close' : '关闭'}">×</button>
+        <div id="planVersionsContent"></div>
+      </div>`;
+      document.body.appendChild(modal);
+      modal.addEventListener('click', (event) => {
+        if (event.target === modal || event.target.closest('[data-version-close]')) { closeVersionHistory(); return; }
+        const select = event.target.closest('[data-version-select]');
+        if (select) { versionModalSelected = select.dataset.versionSelect; renderVersionHistoryModal(); return; }
+        const restore = event.target.closest('[data-version-restore]');
+        if (restore) restorePlanVersion(restore.dataset.versionRestore);
+      });
+      versionModalKeyHandler = (event) => { if (event.key === 'Escape') closeVersionHistory(); };
+      document.addEventListener('keydown', versionModalKeyHandler);
+    }
+    const versions = loadPlanVersions();
+    versionModalSelected = versions[0] ? versions[0].id : null;
+    modal.classList.add('is-open');
+    renderVersionHistoryModal();
+  }
+  function restorePlanVersion(id) {
+    const versions = loadPlanVersions();
+    const entry = versions.find((item) => item.id === id);
+    if (!entry) return;
+    const current = currentPlanData();
+    const currentVals = (renderedPlan && renderedPlan.vals) || planFormValues();
+    const title = entry.result && entry.result.title ? entry.result.title : (uiEnNow() ? 'this version' : '这个版本');
+    if (!window.confirm(uiEnNow() ? `Restore “${title}”? The current itinerary is saved as a version first.` : `确定恢复“${title}”吗？当前行程会先保存为一个版本。`)) return;
+    if (current) archivePlanVersion(currentVals, current, { labelKey: 'backup' });
+    const vals = entry.vals || currentVals;
+    applyPlanValsToForm(vals);
+    renderPlan(document.getElementById('planBody'), entry.result, vals);
+    savePlan(vals, entry.result, { labelKey: 'rollback' });
+    closeVersionHistory();
+    app.toast(uiEnNow() ? 'Itinerary version restored' : '已恢复该版本行程');
+  }
+
+  function savePlan(vals, result, options = {}) {
     saveLast({ vals, result, lang: (window.i18n && window.i18n.lang === 'en') ? 'en' : 'zh' });
     app.recordTrip(vals, result);
+    if (!options.skipVersion) archivePlanVersion(vals, result, options);
+  }
+
+  function returnGuardHtml(data) {
+    const guard = data && data.returnGuard;
+    if (!guard || !guard.applied) return '';
+    const en = uiEnNow();
+    const train = guard.trainNo || '';
+    const departure = guard.departure || '';
+    const day = guard.day || 0;
+    const removed = Array.isArray(guard.removed) ? guard.removed.length : 0;
+    const detail = en
+      ? `Return train ${train}${departure ? ' at ' + departure : ''} departs before noon: Day ${day} keeps checkout, breakfast and going to the station only.`
+      : `按返程车 ${train}${departure ? '，' + departure + ' 发车' : ''}；第 ${day} 天只保留退房、早餐和前往车站，不再安排景点。`;
+    return `<div class="return-guard" role="status">
+      <span class="return-guard-icon" aria-hidden="true">✓</span>
+      <div class="return-guard-copy"><strong>${en ? 'Return day adjusted' : '返程日已校准'}</strong><p>${app.esc(detail)}</p></div>
+      ${removed ? `<span class="return-guard-count">${en ? removed + ' removed' : '已调整 ' + removed + ' 项'}</span>` : ''}
+    </div>`;
+  }
+
+  function icsEscape(value) {
+    return String(value == null ? '' : value).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
+  }
+  function icsFold(line) {
+    const encoder = new TextEncoder();
+    const out = [];
+    let part = '';
+    let used = 0;
+    for (const ch of String(line)) {
+      const size = encoder.encode(ch).length;
+      if (used + size > 73 && part) { out.push(part); part = ' ' + ch; used = 1 + size; }
+      else { part += ch; used += size; }
+    }
+    if (part) out.push(part);
+    return out.join('\r\n');
+  }
+  function icsDate(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || '').trim());
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  function icsDateAdd(date, days) { return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days); }
+  function icsDateStamp(date) { return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`; }
+  function icsUtcStamp(date = new Date()) {
+    return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}${String(date.getUTCDate()).padStart(2, '0')}T${String(date.getUTCHours()).padStart(2, '0')}${String(date.getUTCMinutes()).padStart(2, '0')}${String(date.getUTCSeconds()).padStart(2, '0')}Z`;
+  }
+  function calendarFileName(data) {
+    return `${String((data && data.title) || '家游汇行程').replace(/[\\/:*?"<>|]/g, '_').slice(0, 48)}.ics`;
+  }
+  function downloadPlanIcs() {
+    if (!renderedPlan || !renderedPlan.data || !Array.isArray(renderedPlan.data.days)) {
+      app.toast(uiEnNow() ? 'Generate an itinerary first.' : '先生成完整行程，再加入日历。');
+      return;
+    }
+    const data = renderedPlan.data;
+    const vals = renderedPlan.vals || {};
+    const start = icsDate(vals.startDate);
+    if (!start) {
+      app.toast(uiEnNow() ? 'Set a departure date before exporting the calendar.' : '请先填写出发日期，再加入日历。');
+      return;
+    }
+    const en = uiEnNow();
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Jiayouhui Family Trip Hub//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    const stamp = icsUtcStamp();
+    data.days.forEach((day, idx) => {
+      const date = icsDateAdd(start, idx);
+      const next = icsDateAdd(date, 1);
+      const schedule = (day.schedule || []).map((s) => `${s.time || ''} ${s.activity || ''}${s.detail ? '：' + s.detail : ''}`.trim());
+      const description = schedule.join('\n') + (day.transport ? '\n交通：' + day.transport : '');
+      const summary = en ? `Jiayouhui · ${data.title || 'Itinerary'} · Day ${day.day || idx + 1}` : `家游汇｜${data.title || '行程'} · 第${day.day || idx + 1}天`;
+      lines.push('BEGIN:VEVENT', `UID:jyh-${Date.now()}-${idx}@familytravelhublz.top`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${icsDateStamp(date)}`, `DTEND;VALUE=DATE:${icsDateStamp(next)}`, `SUMMARY:${icsEscape(summary)}`, `DESCRIPTION:${icsEscape(description)}`, `LOCATION:${icsEscape(day.city || vals.destinationName || '')}`, 'END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    const text = lines.map(icsFold).join('\r\n') + '\r\n';
+    const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = calendarFileName(data);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    app.toast(en ? 'Calendar exported. Open the .ics file to add the days to your calendar.' : '已导出 .ics 日历文件，打开后即可把每天行程加入日历。');
+  }
+
+  function planShareText(data) {
+    const en = uiEnNow();
+    const lines = [data.title || (en ? 'Family trip plan' : '家庭旅行行程')];
+    if (data.summary) lines.push(data.summary);
+    (data.days || []).forEach((day, idx) => {
+      const acts = (day.schedule || []).slice(0, 4).map((s) => s.activity).filter(Boolean).join(' → ');
+      lines.push(`${en ? 'Day ' : '第'}${day.day || idx + 1}${en ? '' : '天'}：${(day.title || '')}${acts ? (en ? ' — ' : '：') + acts : ''}`);
+    });
+    if (data.transportPlan && data.transportPlan.inbound) {
+      const inbound = String(data.transportPlan.inbound).replace(/^\s*(?:返程|Return)\s*[:：]\s*/i, '');
+      if (inbound) lines.push((en ? 'Return: ' : '返程：') + inbound.slice(0, 140));
+    }
+    lines.push('家游汇 Family Trip Hub · https://familytravelhublz.top');
+    return lines.join('\n');
+  }
+  async function copyPlanText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  async function sharePlan() {
+    if (!renderedPlan || !renderedPlan.data) return;
+    const data = renderedPlan.data;
+    const text = planShareText(data);
+    if (navigator.share) {
+      try { await navigator.share({ title: data.title || '家游汇行程', text }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const copied = await copyPlanText(text);
+    app.toast(copied
+      ? (uiEnNow() ? 'Trip summary copied — paste it into any chat.' : '行程摘要已复制，可粘贴到聊天中分享。')
+      : (uiEnNow() ? 'Could not copy automatically.' : '自动复制失败，请手动复制行程内容。'));
+  }
+
+  const QUICK_MOD_CHIPS = [
+    { key: 'indoor', label: '换室内', zh: '尽量换成室内景点，避免长时间户外', en: 'prefer an indoor stop over a long outdoor visit' },
+    { key: 'less-walk', label: '少走路', zh: '少走路，多安排打车或电瓶车等省力方式', en: 'reduce walking and use taxis or shuttle rides where possible' },
+    { key: 'elder', label: '适合老人', zh: '更照顾老人，减少台阶和步行，增加休息', en: 'make it easier for seniors, with fewer steps and more rest' },
+    { key: 'kids', label: '适合孩子', zh: '更适合孩子，留出午休和亲子时间', en: 'make it more suitable for children, keeping nap and family time' },
+    { key: 'late', label: '晚点出发', zh: '晚点出发，不要安排太早集合', en: 'start later and avoid an early start' }
+  ];
+  let quickModDay = null;
+  let quickModVisionFields = null;
+  function quickModifyDayDate(vals, day, idx) {
+    const start = icsDate(vals && vals.startDate);
+    if (!start) return day.dateLabel || '';
+    const d = icsDateAdd(start, idx);
+    return `${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日`;
+  }
+  function renderQuickModifyDays() {
+    const box = document.getElementById('quickModDays');
+    const plan = currentPlanData();
+    if (!box || !plan || !Array.isArray(plan.days)) return;
+    const days = plan.days;
+    if (!Number.isInteger(quickModDay) || quickModDay < 0 || quickModDay >= days.length) quickModDay = days.length > 1 ? 1 : 0;
+    const en = uiEnNow();
+    const vals = (renderedPlan && renderedPlan.vals) || {};
+    box.innerHTML = days.map((day, idx) => `<button type="button" class="quickmod-day${idx === quickModDay ? ' is-active' : ''}" data-qm-day="${idx}" aria-pressed="${idx === quickModDay}">
+      <span>${en ? 'Day ' : '第'}${idx + 1}${en ? '' : '天'}</span><small>${app.esc(quickModifyDayDate(vals, day, idx))}</small>
+    </button>`).join('');
+  }
+  function openQuickModify() {
+    const plan = currentPlanData();
+    if (!plan || !Array.isArray(plan.days) || !plan.days.length) {
+      app.toast(uiEnNow() ? 'Generate an itinerary first.' : '先生成完整行程，再使用快捷修改。');
+      return;
+    }
+    const backdrop = document.getElementById('quickModBackdrop');
+    if (!backdrop) return;
+    if (!Number.isInteger(quickModDay) || quickModDay < 0 || quickModDay >= plan.days.length) quickModDay = plan.days.length > 1 ? 1 : 0;
+    document.querySelectorAll('#quickModChips .quickmod-chip.active').forEach((c) => c.classList.remove('active'));
+    const text = document.getElementById('quickModText');
+    if (text) text.value = '';
+    const status = document.getElementById('quickModVisionStatus');
+    if (status) { status.classList.remove('is-error'); status.textContent = uiEnNow() ? 'Recognized notes will be added to the request, not applied to the original plan.' : '识别到的地点和注意事项只填入修改要求，不会直接改原行程。'; }
+    quickModVisionFields = null;
+    renderQuickModifyDays();
+    backdrop.classList.add('is-open');
+    document.body.classList.add('quickmod-open');
+  }
+  function closeQuickModify() {
+    const backdrop = document.getElementById('quickModBackdrop');
+    if (backdrop) backdrop.classList.remove('is-open');
+    document.body.classList.remove('quickmod-open');
+  }
+  async function quickModifyRecognize(file) {
+    const status = document.getElementById('quickModVisionStatus');
+    if (!file) return;
+    if (status) { status.classList.remove('is-error'); status.textContent = uiEnNow() ? 'Reading guide screenshot…' : '正在识别攻略截图…'; }
+    try {
+      const image = await compressGuideImage(file);
+      const result = await app.api('/api/vision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(app.aiPayload({ image })) });
+      const fields = result.fields || {};
+      const en = uiEnNow();
+      const bits = [];
+      if (fields.notes) bits.push(fields.notes);
+      const dietary = mapDietary(fields.dietary);
+      const interests = mapInterests(fields.interests);
+      if (dietary.length) bits.push((en ? 'Dietary: ' : '忌口：') + dietary.join(en ? ', ' : '、'));
+      if (interests.length) bits.push((en ? 'Interests: ' : '兴趣：') + interests.join(en ? ', ' : '、'));
+      if (Number(fields.elderly) > 0) bits.push(en ? `with ${fields.elderly} senior(s)` : `同行老人 ${fields.elderly} 位`);
+      if (Number(fields.children) > 0) bits.push(en ? `with ${fields.children} child(ren)` : `同行儿童 ${fields.children} 位`);
+      const textEl = document.getElementById('quickModText');
+      if (textEl && bits.length) {
+        const addition = bits.join(en ? '; ' : '；');
+        textEl.value = [textEl.value.trim(), addition].filter(Boolean).join(en ? '; ' : '；');
+      }
+      quickModVisionFields = fields;
+      if (status) status.textContent = bits.length
+        ? (en ? 'Notes were added to the request. Review them before previewing.' : '已把识别到的注意事项填入修改要求，请核对后预览。')
+        : (en ? 'No usable notes were found in this image.' : '这张图里没有识别到可用的注意事项。');
+    } catch (error) {
+      if (status) { status.classList.add('is-error'); status.textContent = error.message || (uiEnNow() ? 'Recognition failed.' : '识别失败，请重试。'); }
+    }
+  }
+  async function quickModifySubmit() {
+    if (revisionBusy) return;
+    const plan = currentPlanData();
+    if (!plan || !Array.isArray(plan.days) || !Number.isInteger(quickModDay) || !plan.days[quickModDay]) return;
+    const en = uiEnNow();
+    const chips = [...document.querySelectorAll('#quickModChips .quickmod-chip.active')].map((b) => b.dataset.qmChip);
+    const prompts = chips.map((key) => { const item = QUICK_MOD_CHIPS.find((c) => c.key === key); return item ? (en ? item.en : item.zh) : ''; }).filter(Boolean);
+    const custom = (document.getElementById('quickModText') || {}).value ? document.getElementById('quickModText').value.trim() : '';
+    if (!prompts.length && !custom) {
+      app.toast(en ? 'Pick a shortcut or write a short request first.' : '先选一个快捷项，或写下修改要求。');
+      return;
+    }
+    const request = `${en ? 'Day ' : '第'}${quickModDay + 1}${en ? '' : '天'}：${prompts.concat(custom ? [custom] : []).join(en ? '; ' : '；')}`;
+    closeQuickModify();
+    addChatMsg('user', request);
+    const typing = addChatMsg('ai', en ? 'Working…' : '正在处理…');
+    typing.classList.add('chat-typing');
+    setTimeout(() => { const assistant = document.getElementById('assistant'); if (assistant && assistant.scrollIntoView) assistant.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+    await sendPlanRevision(request, typing);
+  }
+  function bindQuickModify() {
+    const backdrop = document.getElementById('quickModBackdrop');
+    if (!backdrop || backdrop.dataset.bound === '1') return;
+    backdrop.dataset.bound = '1';
+    backdrop.addEventListener('click', (event) => {
+      if (event.target === backdrop || event.target.closest('[data-quickmod-close]')) { closeQuickModify(); return; }
+      const day = event.target.closest('[data-qm-day]');
+      if (day) { quickModDay = Number(day.dataset.qmDay); renderQuickModifyDays(); return; }
+      const chip = event.target.closest('.quickmod-chip');
+      if (chip) { chip.classList.toggle('active'); chip.setAttribute('aria-pressed', chip.classList.contains('active') ? 'true' : 'false'); return; }
+      if (event.target.closest('#quickModSubmit')) quickModifySubmit();
+    });
+    const file = document.getElementById('quickModVisionFile');
+    const pick = (capture) => {
+      if (!file) return;
+      if (capture) file.setAttribute('capture', 'environment'); else file.removeAttribute('capture');
+      file.value = '';
+      file.click();
+    };
+    const cam = document.getElementById('quickModVisionBtn');
+    if (cam) cam.addEventListener('click', () => pick(true));
+    const album = document.getElementById('quickModAlbumBtn');
+    if (album) album.addEventListener('click', () => pick(false));
+    if (file) file.addEventListener('change', () => { const f = file.files && file.files[0]; file.value = ''; if (f) quickModifyRecognize(f); });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeQuickModify(); });
   }
   /* ---------- 增量修改：检测用户改了哪里 ---------- */
   const CHANGE_LABELS = {
@@ -770,7 +1260,7 @@
         },
         onDone: (result) => {
           renderPlan(bodyEl, result, vals);
-          savePlan(vals, result);
+          savePlan(vals, result, { labelKey: 'generate' });
           saveHistoryEntry(collectDraft());
           renderHistory();
           revealPlanResult();
@@ -815,7 +1305,7 @@
         app.pollJob(p.jobId, {
           onDone: (result) => {
             renderPlan(bodyEl, result, p.vals);
-            savePlan(p.vals, result);
+            savePlan(p.vals, result, { labelKey: 'generate' });
             saveHistoryEntry(collectDraft());
             renderHistory();
             revealPlanResult();
@@ -912,13 +1402,15 @@
   /* 问答上下文：把上方表单的行程信息 + 最近生成的方案一起送给 AI */
   function buildTripContext() {
     try {
-      const v = planFormValues();
+      const formVals = planFormValues();
       let last = null;
       try { last = JSON.parse(sessionStorage.getItem(LAST_KEY) || localStorage.getItem(LAST_KEY) || 'null'); } catch (e) { /* 忽略 */ }
       const plan = currentPlanData() || (last && last.result) || null;
+      const planVals = (renderedPlan && renderedPlan.vals) || (last && last.result && last.vals) || null;
+      const v = planVals ? Object.assign({}, formVals, planVals) : formVals;
       return {
         destinationId: v.destinationId,
-        destinationName: document.getElementById('pl-dest').value.trim(),
+        destinationName: v.destinationName || document.getElementById('pl-dest').value.trim(),
         origin: v.origin, returnDest: v.returnDest,
         waypoints: v.waypoints,
         startDate: v.startDate, endDate: v.endDate, days: v.days,
@@ -990,9 +1482,19 @@
         <div><h2>${app.esc(data.title || '行程规划')}</h2><p>${app.esc(data.summary || '')}</p></div>
         <span class="dpw-spacer"></span>
         <button class="btn btn-ghost" type="button" data-dpw-back>← 返回修改</button>
+        <a class="btn btn-ghost" href="/today.html">🗓️ ${uiEnNow() ? 'Today' : '今天看行程'}</a>
+        <button class="btn btn-ghost" type="button" data-dpw-versions>🕘 版本</button>
+        <button class="btn btn-ghost" type="button" data-dpw-ics>📅 日历</button>
+        <button class="btn btn-ghost" type="button" data-dpw-share>分享</button>
         <button class="btn btn-ghost" type="button" data-dpw-word>导出 Word</button>
         <button class="btn btn-ghost" type="button" data-dpw-image>保存图片</button>
         <button class="btn btn-primary" type="button" data-dpw-print>🖨️ 打印 / 存为 PDF</button>`;
+    }
+    const guardEl = document.getElementById('dpwGuard');
+    if (guardEl) {
+      const guardHtml = returnGuardHtml(data);
+      guardEl.innerHTML = guardHtml;
+      guardEl.hidden = !guardHtml;
     }
     const mapHost = document.getElementById('dpwMapHost');
     // 不重建地图容器：AMap 实例仍挂在原 canvas 上，整体替换 DOM 会让 destroy 报错、
@@ -1073,7 +1575,7 @@
           const item = desktopData.days[from].schedule.splice(evt.oldIndex, 1)[0];
           if (!item) return;
           desktopData.days[to].schedule.splice(evt.newIndex, 0, item);
-          savePlan(desktopVals, desktopData);
+          savePlan(desktopVals, desktopData, { labelKey: 'reorder' });
           renderDesktopItinerary();
           if (window.planMap) window.planMap.build(desktopData, desktopVals);
         }
@@ -1221,6 +1723,9 @@
       if (e.target.closest('[data-dpw-back]')) { backToForm(); return; }
       if (e.target.closest('[data-dpw-word]')) { app.saveAsWord('dpwItinerary', '家游汇-行程规划'); return; }
       if (e.target.closest('[data-dpw-image]')) { savePlanImage('家游汇-行程规划.png'); return; }
+      if (e.target.closest('[data-dpw-versions]')) { openVersionHistory(); return; }
+      if (e.target.closest('[data-dpw-ics]')) { downloadPlanIcs(); return; }
+      if (e.target.closest('[data-dpw-share]')) { sharePlan(); return; }
       if (e.target.closest('[data-dpw-print]')) { window.print(); return; }
       if (e.target.closest('[data-dpw-map-refresh]')) { refreshDesktopMap(); return; }
       if (e.target.closest('[data-dpw-zoom-in]')) { if (window.planMap && window.planMap.zoomIn) window.planMap.zoomIn(); return; }
@@ -1231,7 +1736,7 @@
         const si = Number(del.dataset.scheduleIndex);
         if (desktopData && desktopData.days[di] && desktopData.days[di].schedule) {
           desktopData.days[di].schedule.splice(si, 1);
-          savePlan(desktopVals, desktopData);
+          savePlan(desktopVals, desktopData, { labelKey: 'remove' });
           renderDesktopItinerary();
           if (window.planMap) window.planMap.build(desktopData, desktopVals);
         }
@@ -1251,7 +1756,7 @@
         const to = Number(document.getElementById('dpwAddDay').value) || 0;
         if (!h || !h.title || (desktopData.days[to].schedule || []).some((s) => String(s.activity || '').trim() === h.title)) return;
         desktopData.days[to].schedule.push({ time: '上午', activity: h.title, detail: h.text || '', source: 'manual' });
-        savePlan(desktopVals, desktopData);
+        savePlan(desktopVals, desktopData, { labelKey: 'add' });
         renderDesktopItinerary();
         if (window.planMap) window.planMap.build(desktopData, desktopVals);
         return;
@@ -1363,6 +1868,7 @@
     const uiEn = () => !!(window.i18n && window.i18n.lang === 'en');
     return `${headHtml}
       ${data.aiError ? `<p class="form-hint" style="color:var(--danger)">AI 调用失败，已自动使用内置方案：${app.esc(data.aiError)}</p>` : ''}
+      ${!isPrint ? returnGuardHtml(data) : ''}
       ${!isPrint && data.summary ? `<p style="color:var(--ink-soft);margin-bottom:14px">${app.esc(data.summary)}</p>` : ''}
       ${isPrint ? '' : `<div class="plan-map-cta" id="planMapCta">
         <div>
@@ -1408,6 +1914,11 @@
   function planActionsHtml() {
     return `<div class="result-actions">
         <button class="btn btn-primary" type="button" data-print-plan>🖨️ 打印 / 存为 PDF</button>
+        <button class="btn btn-ghost" type="button" data-open-quickmod>⚡ 快捷修改</button>
+        <a class="btn btn-ghost" href="/today.html">🗓️ 今天怎么走</a>
+        <button class="btn btn-ghost" type="button" data-open-versions>🕘 版本</button>
+        <button class="btn btn-ghost" type="button" data-save-ics>📅 加入日历</button>
+        <button class="btn btn-ghost" type="button" data-share-plan>分享</button>
         <button class="btn btn-ghost" type="button" data-save-img>📷 保存为图片</button>
         <button class="btn btn-ghost" type="button" data-save-parts>✂️ 三等分拼图</button>
         <button class="btn btn-ghost" type="button" data-save-word>📝 导出 Word</button>
@@ -1694,7 +2205,7 @@
         realTrains: current.realTrains
       } : {});
       renderPlan(bodyEl, mergedPlan, vals);
-      savePlan(vals, mergedPlan);
+      savePlan(vals, mergedPlan, { labelKey: 'revision' });
       preview.remove();
       const done = addChatMsg('ai', uiEnNow()
         ? 'The itinerary, left-side schedule, and map have been updated.'
@@ -1714,7 +2225,7 @@
     if (!last) return;
     const bodyEl = document.getElementById('planBody');
     renderPlan(bodyEl, last.plan, last.vals);
-    savePlan(last.vals, last.plan);
+    savePlan(last.vals, last.plan, { labelKey: 'undo' });
     addChatMsg('ai', uiEnNow() ? 'The previous itinerary has been restored.' : '已恢复上一版行程，日程和地图也已同步。');
     app.toast(uiEnNow() ? 'Previous itinerary restored' : '已撤销上一次修改');
   }

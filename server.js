@@ -23,6 +23,8 @@ const credits = require('./lib/credits');
 const accounts = require('./lib/accounts');
 const inviteCodes = require('./lib/invite-codes');
 const discoveryNews = require('./lib/discovery-news');
+const returnGuard = require('./lib/return-guard');
+const mcpClient = require('./lib/mcp-client');
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -949,6 +951,19 @@ async function handleApi(req, res, pathname) {
     });
   }
 
+  // GET /api/auth/credits —— 当前登录账户的额度变动明细（仅本人）
+  if (pathname === '/api/auth/credits' && req.method === 'GET') {
+    const user = accounts.fromRequest(req);
+    if (!user) return sendAuthError(res, req, 'login_required', 401);
+    const history = credits.getHistory(user.id, { limit: 40 });
+    return sendJson(res, 200, {
+      ok: true,
+      usage: history.status,
+      events: history.events,
+      summary: history.summary
+    });
+  }
+
   // POST /api/ai/invite —— 邀请码解锁服务端 AI（换长期设备令牌；服务端 Key 永不下发）
   if (pathname === '/api/ai/invite' && req.method === 'POST') {
     if (!allowAi(req)) return sendJson(res, 429, { error: MSG(reqLang(req)).rateLimited });
@@ -1295,12 +1310,24 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 503, { error: L.busy });
     }
     return startJob(res, body.lang, async (updateJob) => {
+      let mcpRuntime = null;
       try {
         const settings = ai.getSettings(overrides);
         let trainPromise = null;
         let weatherPromise = null;
+        const railwayTrip = ['高铁', '火车', '未定', ''].includes(String(params.transport || ''));
+        // 所有铁路计划都先查 12306，让首轮提示词、工具结果和最终行程使用同一份实时车次。
+        if (railwayTrip) {
+          try {
+            trainPromise = fetchPlanTrainData(params, overrides);
+            await trainPromise;
+          } catch {
+            trainPromise = null;
+            params.realTrains = undefined;
+          }
+        }
         const weatherCities = new Map(); // 城市名 → Promise，本次规划最多 3 个
-        const executeTool = async (name, args) => {
+        const localExecuteTool = async (name, args) => {
           // 工具一：只检索本次目的地范围内的本地家庭旅行知识，避免跨城市污染。
           if (name === 'search_travel_knowledge') {
             const query = String(args.query || '').trim().slice(0, 300);
@@ -1323,8 +1350,8 @@ async function handleApi(req, res, pathname) {
             return {
               summary: `已获取 ${(data && data.outbound || []).length} 趟去程和 ${(data && data.inbound || []).length} 趟返程车次${data && data.display && data.display.refNote ? '（含预售期外参考班次）' : '（12306 官方查询）'}`,
               rail: data ? {
-                outbound: (data.outbound || []).slice(0, 6),
-                inbound: (data.inbound || []).slice(0, 6),
+                outbound: (data.outbound || []).slice(0, 12),
+                inbound: (data.inbound || []).slice(0, 12),
                 display: data.display
               } : null
             };
@@ -1361,8 +1388,51 @@ async function handleApi(req, res, pathname) {
           throw new Error('未知工具：' + name);
         };
 
-        // 无模型 Key 时仍让规则引擎获得真实车次；有 Key 时由模型自主选择工具。
-        if (!settings.apiKey) await fetchPlanTrainData(params, overrides);
+        // 真实 MCP 接入：模型仍走函数调用，但工具执行由 stdio MCP Server 完成；
+        // 子进程不可用或协议调用失败时，才回退到同一进程内的本地执行器。
+        let executeTool = null;
+        if (settings.apiKey) {
+          const mcpContext = {
+            origin: params.origin,
+            destinationId: params.destination.id,
+            destinationName: params.destination.name,
+            returnFrom: Array.isArray(params.waypoints) && params.waypoints.length
+              ? params.waypoints[params.waypoints.length - 1]
+              : params.destination.name,
+            returnDest: params.returnDest || params.origin,
+            startDate: params.startDate,
+            endDate: params.endDate,
+            waypoints: Array.isArray(params.waypoints) ? params.waypoints : [],
+            transport: params.transport,
+            travelTime: params.travelTime,
+            realTrains: params.realTrains || null,
+            lang: overrides.lang
+          };
+          mcpRuntime = mcpClient.createClient();
+          executeTool = async (name, args) => {
+            try {
+              const fromMcp = await mcpRuntime.callTool(name, args, mcpContext);
+              // 最终工作台、MCP 工具结果和模型提示词共用预查得到的 12 趟车次。
+              if (name === 'get_transport_options' && params.realTrains) {
+                const data = params.realTrains;
+                const direction = args && args.direction === 'inbound' ? 'inbound' : 'outbound';
+                fromMcp.trains = Array.isArray(data[direction]) ? data[direction] : [];
+                fromMcp.rail = {
+                  outbound: Array.isArray(data.outbound) ? data.outbound : [],
+                  inbound: Array.isArray(data.inbound) ? data.inbound : [],
+                  display: data.display
+                };
+                fromMcp.summary = `已获取 ${fromMcp.rail.outbound.length} 趟去程和 ${fromMcp.rail.inbound.length} 趟返程车次（12306 官方查询）`;
+              }
+              return fromMcp;
+            } catch (error) {
+              const fallback = await localExecuteTool(name, args);
+              if (fallback && typeof fallback === 'object') fallback.fallbackFromMcp = true;
+              return fallback;
+            }
+          };
+        }
+
         updateJob({ stage: 'planning', message: settings.apiKey ? 'AI 正在规划并选择工具' : '规则引擎正在生成行程' });
         const result = await planner.buildPlan(params, overrides, body.patch || null, {
           executeTool: settings.apiKey ? executeTool : null,
@@ -1383,10 +1453,18 @@ async function handleApi(req, res, pathname) {
         }
         if (result.provider !== 'ai') refundAiAction(charge);
         result.realTrains = params.realTrains;
+        returnGuard.applyReturnDayGuard(result, {
+          lang: overrides.lang,
+          inbound: params.realTrains && params.realTrains.inbound
+        });
         return result;
       } catch (error) {
         refundAiAction(charge);
         throw error;
+      } finally {
+        if (mcpRuntime) {
+          try { await mcpRuntime.close(); } catch {}
+        }
       }
     }, req, charge);
   }
@@ -1417,6 +1495,17 @@ async function handleApi(req, res, pathname) {
       try {
         const result = await planner.revisePlan(message, body.currentPlan, overrides, body.tripContext || null);
         if (result.provider !== 'ai') refundAiAction(charge);
+        if (result && result.plan) {
+          returnGuard.applyReturnDayGuard(result.plan, {
+            lang: overrides.lang,
+            inbound: result.plan.realTrains && result.plan.realTrains.inbound
+          });
+          const lastDay = result.plan.days[result.plan.days.length - 1];
+          if (result.afterDay && lastDay && Number(result.afterDay.day) === Number(lastDay.day)) {
+            result.afterDay = lastDay;
+          }
+          if (result.plan.returnGuard) result.returnGuard = result.plan.returnGuard;
+        }
         return result;
       } catch (error) {
         refundAiAction(charge);

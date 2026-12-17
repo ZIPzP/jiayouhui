@@ -284,6 +284,9 @@ test('局部修改拒绝 AI 改写同行人数并重试', async (t) => {
   };
   assert.ok(planner.partyCountIssue('一家5人（2位老人、2位成人、1位儿童）从上海出发。', ctx));
   assert.equal(planner.partyCountIssue('一家4人（老人1、成人2、儿童1）从上海出发，共3天2晚。', ctx), '');
+  assert.equal(planner.partyCountIssue('3天2晚，2成人+1老人+1儿童共4人。', ctx), '');
+  assert.equal(planner.partyCountIssue('老人2人、成人2位、儿童1位，共5人。', ctx), 'senior: expected 1, got 2');
+  assert.equal(planner.partyCountIssue('2成人+1老人+2儿童，共5人。', ctx), 'child: expected 1, got 2');
   let calls = 0;
   let prompt = '';
   ai.getSettings = () => ({ apiKey: 'test-key', keySource: 'server', model: 'test-model', lang: 'zh', temperature: 0.25 });
