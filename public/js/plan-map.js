@@ -416,8 +416,30 @@
     return out;
   }
 
+  // 地图按需开启：先上报一次使用中，让服务端打开地图接口并种下访问凭证 cookie
+  async function touchMapGate() {
+    try {
+      const response = await fetch('/api/map/activity', {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: { Accept: 'application/json' }
+      });
+      return !!(response && response.ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function loadConfig() {
-    const response = await fetch('/api/map/config', { headers: { Accept: 'application/json' } });
+    // config 需要同源 cookie 判断访问凭证，所以必须先 activity 再 config
+    await touchMapGate();
+    const response = await fetch('/api/map/config', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin'
+    });
+    if (response.status === 429) throw new Error('MAP_BUSY');
     if (!response.ok) throw new Error('map config unavailable');
     return response.json();
   }
@@ -644,7 +666,12 @@
     status(t('正在解析行程地点并生成地图…', 'Resolving itinerary places and generating the map…'));
     try {
       const config = await loadConfig();
-      if (!config.enabled) throw new Error('NO_KEY');
+      // 地图服务关闭时按原因区分：未配置 Key / 手动关闭 / 按需休眠
+      if (config.enabled === false) {
+        if (config.reason === 'not_configured') throw new Error('NO_KEY');
+        if (config.reason === 'closed') throw new Error('MAP_CLOSED');
+        throw new Error('MAP_IDLE');
+      }
       const AMap = await loadAmap(config);
       if (token !== buildToken) return;
       const dest = destinationFor(vals, data);
@@ -854,8 +881,24 @@
       status(t('已标记 ' + mapped.length + '/' + items.length + ' 个地点' + unlocatedText + approxText + hiddenText + '；已绘制 ' + routedDays + '/' + drawableDays.length + ' 条每日路线' + noRouteText + '。', 'Marked ' + mapped.length + '/' + items.length + ' places' + unlocatedText + approxText + hiddenText + '; drew ' + routedDays + '/' + drawableDays.length + ' daily routes' + noRouteText + '.') + ' · ' + stampText + (t(' 已同步', ' synced')));
     } catch (error) {
       clearMapOverlay();
-      if (error && error.message === 'NO_KEY') {
-        status(t('未配置高德地图 Key，暂时无法生成地图。请在 config.local.json 的 map 段填写 Web端 JS API Key 和安全密钥。', 'AMap key is not configured. Add a Web JS API key and security code to the map section of config.local.json.'));
+      const code = error && error.message;
+      if (code === 'NO_KEY') {
+        status(t('地图服务尚未配置，暂时无法生成地图；日程、天气与清单不受影响。', 'The map service is not configured, so the map cannot be generated right now. Schedule, weather and packing list are unaffected.'));
+      } else if (code === 'MAP_CLOSED') {
+        mountMapOverlay(canvas, 'fail', t('地图暂时关闭', 'The map is temporarily closed'),
+          t('当前地图服务已暂停，日程、天气与清单不受影响。',
+            'Map service is paused. Schedule, weather and packing list are unaffected.'));
+        status(t('地图服务暂时关闭中。', 'The map service is temporarily paused.'));
+      } else if (code === 'MAP_IDLE') {
+        mountMapOverlay(canvas, 'fail', t('地图暂未开启', 'The map is not active yet'),
+          t('请刷新页面重试；日程、天气与清单不受影响。',
+            'Refresh the page to retry. Schedule, weather and packing list are unaffected.'));
+        status(t('地图服务当前处于休眠状态，刷新页面即可恢复。', 'The map service is idle. Refresh the page to resume it.'));
+      } else if (code === 'MAP_BUSY') {
+        mountMapOverlay(canvas, 'fail', t('操作太频繁', 'Too many requests'),
+          t('请稍等片刻再试；日程、天气与清单不受影响。',
+            'Please wait a moment and try again. Schedule, weather and packing list are unaffected.'));
+        status(t('操作太频繁，请稍等片刻后再试。', 'Too many requests. Please wait a moment and try again.'));
       } else {
         mountMapOverlay(canvas, 'fail', t('地图加载失败', 'The map failed to load'),
           t('请检查网络后刷新重试；日程、天气与清单不受影响。',

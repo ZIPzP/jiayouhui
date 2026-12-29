@@ -80,6 +80,8 @@ export AI_VISION_MODEL=deepseek-flash
 
 高德控制台需要把 `familytravelhublz.top` 和实际测试域名加入白名单。
 
+地图接口默认按需开启（`auto`：有人打开网站/地图页自动开、无人使用 30 分钟自动关），无需写入 `config.local.json`；可用 `node tools/set-map.js --status` 查看、`--gate auto|on|off` 切换。若高德提示 Key 调用量偏高，请先看高德控制台流量分析，再按 `运维手册.md` 第 7 节处理。
+
 ## 四、启动与 Nginx
 
 ```bash
@@ -117,6 +119,18 @@ curl -fsS https://familytravelhublz.top/api/destinations
 
 匿名请求健康检查不应包含 `hasServerKey`。
 
+地图按需开关上线后，无人访问时（等待超过 30 分钟或刚重启）应满足：
+
+```bash
+# 无凭证：应为 enabled:false、reason:"idle"，且不含 key / securityCode
+curl -fsS https://familytravelhublz.top/api/map/config
+# 打开一次网站/地图页后（或模拟心跳）应恢复 enabled:true；心跳接口会种 HttpOnly Cookie
+curl -fsS -c /tmp/jyh.cookie -X POST https://familytravelhublz.top/api/map/activity
+curl -fsS -b /tmp/jyh.cookie https://familytravelhublz.top/api/map/config
+```
+
+手动 `--gate off` 时，即使心跳也应为 `enabled:false`、`reason:"closed"`，且不下发 Key。
+
 ## 六、真实 DeepSeek Key 验证
 
 1. 使用注册账号登录（注册码由管理员发放），或在「设置 → AI 设置」填写自己的 Key。
@@ -147,6 +161,7 @@ curl -fsS https://familytravelhublz.top/api/destinations
 - [ ] 手机 390px 无横向溢出
 - [ ] 长辈模式字号、对比度和按钮放大正常
 - [ ] 匿名访问不暴露服务端 Key
+- [ ] 地图按需开关生效：无人访问时 `/api/map/config` 不下发 Key，打开网站后恢复；关闭态地图页有明确提示、无白屏
 - [ ] `/api/chat/stream` 断开后 Node 进程仍存活
 - [ ] PM2 重启后已完成任务仍可取回
 

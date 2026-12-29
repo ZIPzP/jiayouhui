@@ -13,7 +13,11 @@
     "map":  {
         "provider":  "amap",
         "amapJsKey":  "",
-        "amapSecurityCode":  ""
+        "amapSecurityCode":  "",
+        "gate":  {
+            "mode":  "auto",
+            "idleMinutes":  30
+        }
     },
     "billing":  {
         "credits":  {

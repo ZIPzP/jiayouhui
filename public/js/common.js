@@ -1574,3 +1574,51 @@
 
   document.addEventListener('DOMContentLoaded', init);
 })();
+
+/* ---------------- 地图按需开启：访问心跳 ----------------
+   任意页面加载或切回前台时向 /api/map/activity 报一次使用中，
+   后端据此按需开启高德地图接口（无人使用 30 分钟后自动关闭）。
+   心跳失败静默忽略，不影响页面任何功能；隐藏标签页不发送。 */
+(() => {
+  'use strict';
+  if (typeof window === 'undefined' || window.__jyhMapGateHb) return;
+  window.__jyhMapGateHb = true;
+  const ACTIVITY_URL = '/api/map/activity';
+  const INTERVAL_MS = 60000;
+
+  function isHidden() {
+    try {
+      return !!(document.hidden || document.visibilityState === 'hidden');
+    } catch (e) {
+      return false;
+    }
+  }
+  function ping(force) {
+    if (!force && isHidden()) return Promise.resolve(false);
+    try {
+      return fetch(ACTIVITY_URL, {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: { Accept: 'application/json' }
+      }).then((res) => !!(res && res.ok)).catch(() => false);
+    } catch (e) {
+      return Promise.resolve(false);
+    }
+  }
+  // 供页面脚本强制立即上报一次（不受隐藏状态限制）
+  window.JYHMapGate = { touch: () => ping(true) };
+  // 加载后立即上报一次
+  ping(false);
+  try { setInterval(() => ping(false), INTERVAL_MS); } catch (e) { /* ignore */ }
+  try {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') ping(false);
+    });
+  } catch (e) { /* ignore */ }
+  try {
+    window.addEventListener('pageshow', (event) => {
+      if (event && event.persisted) ping(false);
+    });
+  } catch (e) { /* ignore */ }
+})();

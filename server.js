@@ -25,6 +25,7 @@ const inviteCodes = require('./lib/invite-codes');
 const discoveryNews = require('./lib/discovery-news');
 const returnGuard = require('./lib/return-guard');
 const mcpClient = require('./lib/mcp-client');
+const mapGate = require('./lib/map-gate');
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -78,6 +79,8 @@ const INVITE = { windowMs: 60000, max: 5, lockMs: 5 * 60000 }; // 邀请码失�
 const CHEAP = { windowMs: 60000, max: 120 };                  // 只读接口：每 IP 每分钟 120 次
 const OUTBOUND = { windowMs: 60000, max: 12 };                // 需要出网的接口（天气）：每 IP 每分钟 12 次
 const AUTH = { windowMs: 10 * 60 * 1000, max: 10 };           // 登录/注册：每 IP 10 分钟 10 次
+const MAP_ACTIVITY = { windowMs: 60000, max: 60 };            // 地图心跳：每 IP 每分钟 60 次（页面可见时每分钟 1 次）
+const MAP_CONFIG = { windowMs: 60000, max: 60 };              // 地图配置：每 IP 每分钟 60 次
 const JOB_TTL = 5 * 60 * 1000;                                // 任务结果保留 5 分钟
 const MAX_JOBS = 20;                                          // 最大并发任务数
 const MAX_PATCH_CHARS = 60000;                                // 局部修改补丁上限（防提示词膨胀）
@@ -91,6 +94,8 @@ const hits = new Map();                                       // ip -> { n, rese
 const searchHits = new Map();                                 // ip -> { n, reset }
 const cheapHits = new Map();                                  // ip -> { n, reset }（只读接口）
 const outHits = new Map();                                    // ip -> { n, reset }（出网接口）
+const mapActivityHits = new Map();                            // ip -> { n, reset }（地图心跳）
+const mapConfigHits = new Map();                              // ip -> { n, reset }（地图配置）
 const inviteFails = new Map();                                // ip -> { n, reset, lockedUntil }（邀请码爆破防护）
 const authHits = new Map();                                   // ip -> { n, reset }（登录/注册限流）
 const captchas = new Map();                                   // id -> { answer, expires }（注册人机验证）
@@ -142,6 +147,33 @@ function allowBy(map, req, { windowMs, max }) {
 }
 const allowCheap = (req) => allowBy(cheapHits, req, CHEAP);
 const allowOutbound = (req) => allowBy(outHits, req, OUTBOUND);
+
+/* ---------- 高德地图按需开关 ----------
+ * 平时关闭地图接口；有人打开网站/地图页时由前端心跳领取访问凭证并自动开启；
+ * 无人使用（idleMinutes，默认 30 分钟）后凭证全部过期，接口自动关闭。
+ * 手动总开关：config.json / config.local.json 的 map.gate.mode 或环境变量 AMAP_GATE_MODE
+ *   auto（默认）= 按访问自动开关；on = 保持常开；off = 暂停（任何人拿不到 Key）。
+ * 细节与边界见 lib/map-gate.js 顶部注释。
+ */
+const amapGate = mapGate.createGate();
+/** 读取当前生效的闸门配置、高德 Key 与安全密钥（环境变量优先，改配置无需重启） */
+function mapGateState() {
+  const mapCfg = ai.loadConfig().map || {};
+  return {
+    settings: mapGate.resolveSettings(mapCfg),
+    key: process.env.AMAP_JS_KEY || mapCfg.amapJsKey || '',
+    securityCode: process.env.AMAP_SECURITY_CODE || mapCfg.amapSecurityCode || ''
+  };
+}
+/** 从请求 Cookie 取地图访问凭证 */
+function mapGateSid(req) {
+  return mapGate.parseCookies(req.headers.cookie)[mapGate.COOKIE_NAME] || '';
+}
+/** 请求是否经由 HTTPS（nginx 终止 TLS 时看 X-Forwarded-Proto） */
+function isSecureRequest(req) {
+  if (req.socket && req.socket.encrypted) return true;
+  return String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https';
+}
 // 定期清理限流/锁定记录，防止 Map 无限增长
 setInterval(() => {
   const now = Date.now();
@@ -149,9 +181,13 @@ setInterval(() => {
   for (const [k, v] of searchHits) if (now > v.reset) searchHits.delete(k);
   for (const [k, v] of cheapHits) if (now > v.reset) cheapHits.delete(k);
   for (const [k, v] of outHits) if (now > v.reset) outHits.delete(k);
+  for (const [k, v] of mapActivityHits) if (now > v.reset) mapActivityHits.delete(k);
+  for (const [k, v] of mapConfigHits) if (now > v.reset) mapConfigHits.delete(k);
   for (const [k, v] of inviteFails) if (now > v.reset && now > (v.lockedUntil || 0)) inviteFails.delete(k);
   for (const [k, v] of authHits) if (now > v.reset) authHits.delete(k);
   for (const [k, v] of captchas) if (now > v.expires) captchas.delete(k);
+  // 地图访问凭证的真实过期由 lease() 按当前 idleMinutes 判断；这里按配置上限兜底清理，防止内存无限增长
+  amapGate.sweepOlderThan(mapGate.MAX_IDLE_MINUTES * 60 * 1000);
   sweepJobFiles();
 }, 5 * 60 * 1000).unref();
 
@@ -1034,12 +1070,40 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 400, { error: String(error.message || error) });
     }
   }
+  // POST /api/map/activity —— 浏览器心跳：记录“有人正在使用网站”，领取/续期地图访问凭证
+  // 页面可见时前端每分钟调用一次；响应种下 HttpOnly Cookie，作为 auto 模式下发 Key 的依据。
+  if (pathname === '/api/map/activity' && req.method === 'POST') {
+    // 拒绝第三方页面跨站触发心跳，避免别的站点替访客“续命”地图开关
+    const fetchSite = String(req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+    if (fetchSite === 'cross-site') return sendJson(res, 403, { error: 'Cross-site requests are not allowed' });
+    if (!allowBy(mapActivityHits, req, MAP_ACTIVITY)) return sendJson(res, 429, { error: MSG(reqLang(req)).rateLimited });
+    const { settings } = mapGateState();
+    const { token, lastSeen } = amapGate.touch(mapGateSid(req), settings.idleMs);
+    const openUntil = lastSeen + settings.idleMs;
+    res.setHeader('Set-Cookie', mapGate.sessionCookie(token, {
+      maxAgeSeconds: settings.idleMs / 1000,
+      secure: isSecureRequest(req)
+    }));
+    return sendJson(res, 200, {
+      ok: true,
+      mode: settings.mode,
+      idleMinutes: settings.idleMinutes,
+      openUntil: new Date(openUntil).toISOString()
+    });
+  }
   // GET /api/map/config —— 前端地图配置（高德 JS API Key / 安全密钥）
+  // 仅在开关开启且（auto 模式下）请求方持有未过期访问凭证时下发；关闭时不下发任何密钥。
   if (pathname === '/api/map/config' && req.method === 'GET') {
-    const mapCfg = ai.loadConfig().map || {};
-    const key = process.env.AMAP_JS_KEY || mapCfg.amapJsKey || '';
-    const securityCode = process.env.AMAP_SECURITY_CODE || mapCfg.amapSecurityCode || '';
-    return sendJson(res, 200, { provider: 'amap', enabled: !!key, key, securityCode });
+    if (!allowBy(mapConfigHits, req, MAP_CONFIG)) return sendJson(res, 429, { error: MSG(reqLang(req)).rateLimited });
+    const { settings, key, securityCode } = mapGateState();
+    const lease = settings.mode === 'auto' ? amapGate.lease(mapGateSid(req), settings.idleMs) : null;
+    return sendJson(res, 200, mapGate.configResponse({
+      mode: settings.mode,
+      idleMinutes: settings.idleMinutes,
+      key,
+      securityCode,
+      lease
+    }));
   }
     // GET /api/destinations —— 列表（不含超大字段）
   if (pathname === '/api/destinations' && req.method === 'GET') {

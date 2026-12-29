@@ -242,11 +242,13 @@ Copy-Item config.local.example.json config.local.json
 | `AI_MAX_QUEUE` | 上游排队上限（默认 40），超过直接提示稍后再试 |
 | `AMAP_JS_KEY` | 高德地图 Web 端 JS API Key |
 | `AMAP_SECURITY_CODE` | 高德地图安全密钥 |
+| `AMAP_GATE_MODE` | 地图按需开关模式：`auto`（默认，有人访问自动开、无人 30 分钟自动关）/ `on`（常开）/ `off`（暂停） |
+| `AMAP_GATE_IDLE_MINUTES` | 无人使用多少分钟后自动关闭地图，默认 `30` |
 | `TAVILY_API_KEY` | Tavily 全网搜索 Key，用于「发现」页补充文旅文章（可选） |
 | `PORT` | 服务端口，默认 `3000` |
 | `HOST` | 监听地址，默认 `0.0.0.0` |
 
-以上变量都可以不配置：不配 AI Key 时走内置规则引擎，不配地图 Key 时保留文字行程与清单。
+以上变量都可以不配置：不配 AI Key 时走内置规则引擎，不配地图 Key 时保留文字行程与清单。地图接口默认按需开启：有人打开网站/地图页才下发 Key，无人使用 30 分钟后自动关闭（详见“高德地图配置”）。
 
 ## AI 配置
 
@@ -322,11 +324,37 @@ node tools/set-invite.js 你的随机签名口令
 node tools/set-map.js 你的高德JSKey 你的安全密钥
 ```
 
-清除地图配置：
+清除地图配置（保留开关设置）：
 
 ```bash
 node tools/set-map.js --clear
 ```
+
+### 按需开关（默认启用）
+
+为避免高德 Key 在没人使用网站时也一直被下发、被持续消耗调用量，地图接口默认是“按需开启”的：
+
+- 平时关闭：无人使用、没有有效访问凭证时，`GET /api/map/config` 不返回 Key，地图页显示“地图暂时关闭/暂未开启”；
+- 有人打开网站或地图页时，页面心跳 `POST /api/map/activity` 领取访问凭证（HttpOnly Cookie），随后才能拿到 Key 并加载地图；
+- 没人使用（页面关闭或标签页隐藏）30 分钟后，凭证自动过期，接口自动关闭；
+- 页面可见时每分钟续期一次，所以只要有人正在浏览网站，地图就保持可用。
+
+查看状态 / 手动切换：
+
+```bash
+node tools/set-map.js --status      # 查看当前模式、空闲分钟数、Key 是否已配置（不打印密钥）
+node tools/set-map.js --gate auto   # 默认：有人访问自动开，无人 30 分钟自动关
+node tools/set-map.js --gate on     # 常开：任何人访问都能加载地图
+node tools/set-map.js --gate off    # 暂停：不向任何访客下发 Key（地图页显示暂停提示）
+```
+
+也可以在 `config.local.json` 的 `map.gate`（`{"mode":"auto","idleMinutes":30}`）里配置，或设置环境变量 `AMAP_GATE_MODE` / `AMAP_GATE_IDLE_MINUTES`（环境变量优先）。开关修改立即生效，通常无需重启；首次部署本功能仍需重启服务。
+
+> 注意：这个开关只决定“什么时候把高德 Key 发给访客”，**不会减少真正有人使用地图时产生的调用量**，也不能让已经加载到浏览器里的高德 SDK 立刻失效。如果高德提示 Key 的“K 值/调用量”偏高：
+> 1. 到高德控制台 → 应用管理 / 流量分析，确认是哪个 Key、哪个接口，偏高的到底是月调用量还是每秒并发（QPS）；
+> 2. 若怀疑 Key 被他人盗用：在高德控制台删除/重新生成 Key，用 `set-map.js` 更新，并把域名白名单只保留本站域名；
+> 3. 若确实是真实用户用量过大：适当收敛地图调用（例如取消进入工作台自动生成地图、减少搜索回退次数、做服务端缓存/代理），或在高德控制台购买流量包/申请提额；
+> 4. 高德没有“暂停某个接口”的按钮；若对方要求立即停用，可用 `--gate off` 停止下发 Key，并到高德控制台删除该 Key（24 小时内有调用量的 Key 需等调用结束或联系客服）。
 
 建议在高德控制台将 Key 限制到实际使用的域名。
 
@@ -406,7 +434,8 @@ jiayouhui/
 | `POST` | `/api/ai-guide` | 生成目的地攻略 |
 | `POST` | `/api/chat/stream` | SSE 流式问答、阶段状态与引用 |
 | `POST` | `/api/vision` | 攻略截图结构化预填 |
-| `GET` | `/api/map/config` | 地图前端配置 |
+| `POST` | `/api/map/activity` | 地图访问心跳（领取/续期按需开关凭证） |
+| `GET` | `/api/map/config` | 地图前端配置（按需开启；关闭时不下发 Key） |
 | `GET` | `/api/health` | 健康检查 |
 
 ## 测试
